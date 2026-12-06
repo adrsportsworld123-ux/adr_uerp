@@ -129,7 +129,7 @@ func (h *Handler) ListAccounts(w http.ResponseWriter, r *http.Request) {
 			WHERE (ba.branch_id IS NULL OR app_branch_visible(ba.branch_id))
 			  AND ($1 = '' OR ba.branch_id IS NULL OR ba.branch_id::text = $1)
 			  AND ($2 = '' OR ba.status = $2)
-			ORDER BY ba.branch_id NULLS FIRST, ba.is_default DESC, ba.bank_name, ba.account_number`, branchID, status)
+			ORDER BY `+httpx.OrderBy(r, "ba.branch_id NULLS FIRST, ba.is_default DESC, ba.bank_name, ba.account_number", "ba.created_at DESC, ba.id"), branchID, status)
 		if err != nil {
 			return err
 		}

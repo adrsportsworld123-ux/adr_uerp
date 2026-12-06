@@ -100,7 +100,7 @@ func (h *Handler) ListSuppliers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := httpx.ParseListParams(r, map[string]string{
-		"name": "name", "gstin": "gstin", "credit_limit": "credit_limit", "updated": "updated_at",
+		"name": "name", "gstin": "gstin", "credit_limit": "credit_limit", "updated": "updated_at", "created": "created_at",
 	}, "name")
 	status := p.Status
 	if status == "all" {

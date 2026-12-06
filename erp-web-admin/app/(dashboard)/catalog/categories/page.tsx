@@ -51,7 +51,8 @@ const config: MasterConfig<Category, CategoryForm> = {
   listKey: "categories",
   idOf: (c) => c.category_id,
   permission: "catalog.manage",
-  defaultSort: "path",
+  defaultSort: "created", // newest first; a column header sorts by it instead
+  defaultDir: "desc",
   searchPlaceholder: "Search categories",
   emptyBody: "Create top-level categories like Cricket or Badminton, then sub-categories under them.",
   columns: [

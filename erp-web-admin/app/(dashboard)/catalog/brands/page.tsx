@@ -15,7 +15,8 @@ const config: MasterConfig<Brand, BrandForm> = {
   listKey: "brands",
   idOf: (b) => b.brand_id,
   permission: "catalog.manage",
-  defaultSort: "name",
+  defaultSort: "created", // newest first; a column header sorts by it instead
+  defaultDir: "desc",
   searchPlaceholder: "Search brands",
   emptyBody: "Add the brands you stock so products can be filtered and reported by brand.",
   columns: [{ key: "name", header: "Brand", sort: "name", cell: (b) => <span className="font-medium">{b.name}</span> }],

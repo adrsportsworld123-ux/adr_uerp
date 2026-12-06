@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
@@ -28,6 +29,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
+        {/* An installed copy's API address and merchant (installer/install.ps1); empty in development. */}
+        <Script src="/erp-config.js" strategy="beforeInteractive" />
         <ThemeProvider>
           <AuthProvider>{children}</AuthProvider>
           <Toaster />

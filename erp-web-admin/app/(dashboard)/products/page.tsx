@@ -85,8 +85,10 @@ function ProductsList() {
   const router = useRouter();
   const { can } = usePermissions();
   const canCreate = can("catalog.manage");
+  // Newest first (a column header sorts by it instead).
   const { state, update, apiQuery, activeFilterCount } = useListState({
-    sort: "name",
+    sort: "created",
+    dir: "desc",
     status: "all",
     filterKeys: ["category_id", "brand_id"],
   });

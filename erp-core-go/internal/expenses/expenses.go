@@ -73,7 +73,12 @@ func scanHead(row pgx.Row) (head, error) {
 }
 
 func loadHeads(ctx context.Context, tx pgx.Tx) ([]head, error) {
-	rows, err := tx.Query(ctx, headSelect+` ORDER BY h.status = 'active' DESC, h.name`)
+	return loadHeadsOrdered(ctx, tx, "h.status = 'active' DESC, h.name")
+}
+
+// loadHeadsOrdered: the heads in a trusted order (never request text).
+func loadHeadsOrdered(ctx context.Context, tx pgx.Tx, order string) ([]head, error) {
+	rows, err := tx.Query(ctx, headSelect+` ORDER BY `+order)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +104,7 @@ func (h *Handler) ListHeads(w http.ResponseWriter, r *http.Request) {
 	var heads []head
 	err := h.DB.WithTenant(r.Context(), claims.TenantID, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
-		heads, err = loadHeads(ctx, tx)
+		heads, err = loadHeadsOrdered(ctx, tx, httpx.OrderBy(r, "h.status = 'active' DESC, h.name", "h.created_at DESC, h.id"))
 		return err
 	})
 	if err != nil {

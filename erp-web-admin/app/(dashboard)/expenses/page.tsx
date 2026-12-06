@@ -53,7 +53,7 @@ export default function ExpensesPage() {
   const [heads, setHeads] = useState<ExpenseHead[]>([]);
   const loadHeads = useCallback(() => {
     api
-      .get<{ heads: ExpenseHead[] }>("/api/v1/expense-heads")
+      .get<{ heads: ExpenseHead[] }>("/api/v1/expense-heads?sort=created")
       .then((d) => setHeads(d.heads))
       .catch(() => {});
   }, []);

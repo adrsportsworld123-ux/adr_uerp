@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'api/api_client.dart';
 import 'l10n/l10n.dart';
 import 'local/db_platform.dart';
+import 'state/install_config.dart';
 import 'state/session.dart';
 import 'state/terminal_config.dart';
 import 'screens/login_screen.dart';
@@ -67,7 +68,7 @@ class PosApp extends StatefulWidget {
 }
 
 class _PosAppState extends State<PosApp> {
-  late final ApiClient _api = widget.api ?? ApiClient(baseUrl: resolveApiBaseUrl(kApiBaseUrl, isWeb: kIsWeb, page: Uri.base));
+  late final ApiClient _api = widget.api ?? ApiClient(baseUrl: resolveApiBaseUrl(installedApiBaseUrl() ?? kApiBaseUrl, isWeb: kIsWeb, page: Uri.base));
   TerminalConfig? _config;
   bool _loading = true;
 

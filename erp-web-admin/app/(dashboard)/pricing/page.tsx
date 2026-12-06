@@ -61,7 +61,7 @@ function StockCell({ v }: { v: ProductVariant }) {
 }
 
 function PricingList() {
-  const { state, update, apiQuery, activeFilterCount } = useListState({ sort: "name", limit: 50, filterKeys: ["category_id", "brand_id"] });
+  const { state, update, apiQuery, activeFilterCount } = useListState({ sort: "created", dir: "desc", limit: 50, filterKeys: ["category_id", "brand_id"] });
   const list = useServerList<Product>("/api/v1/products", "products", apiQuery);
   const filters = useCatalogFilters();
   const [editing, setEditing] = useState<PriceRow | null>(null);

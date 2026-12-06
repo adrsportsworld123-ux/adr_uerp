@@ -61,7 +61,7 @@ const EDIT_FIELDS: EditField[] = [
 
 function SuppliersList() {
   // Newest first by default, so a supplier you just added is right at the top.
-  const { state, update, apiQuery, activeFilterCount } = useListState({ sort: "updated", dir: "desc", status: "all" });
+  const { state, update, apiQuery, activeFilterCount } = useListState({ sort: "created", dir: "desc", status: "all" });
   const list = useServerList<Supplier>("/api/v1/suppliers", "suppliers", apiQuery);
   const [editing, setEditing] = useState<Supplier | null>(null);
 

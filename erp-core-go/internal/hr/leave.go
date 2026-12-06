@@ -52,7 +52,7 @@ func (h *Handler) ListLeaveTypes(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []leaveType{}
 	err := h.DB.WithTenant(r.Context(), claims.TenantID, func(ctx context.Context, tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, leaveTypeSelect+` ORDER BY status, sort_order, name`)
+		rows, err := tx.Query(ctx, leaveTypeSelect+` ORDER BY `+httpx.OrderBy(r, "status, sort_order, name", "created_at DESC, id"))
 		if err != nil {
 			return err
 		}

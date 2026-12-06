@@ -135,7 +135,7 @@ func (h *Handler) ListPriceLists(w http.ResponseWriter, r *http.Request) {
 			FROM price_lists pl
 			LEFT JOIN price_list_items pli ON pli.price_list_id = pl.id
 			GROUP BY pl.id, pl.name
-			ORDER BY pl.name`)
+			ORDER BY `+httpx.OrderBy(r, "pl.name", "pl.created_at DESC, pl.id"))
 		if err != nil {
 			return err
 		}

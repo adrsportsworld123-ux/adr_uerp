@@ -73,7 +73,7 @@ func (h *UnitHandler) ListUnits(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []Unit{}
 	err := h.DB.WithTenant(r.Context(), claims.TenantID, func(ctx context.Context, tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, unitSelect+` ORDER BY u.status, u.sort_order, u.name`)
+		rows, err := tx.Query(ctx, unitSelect+` ORDER BY `+httpx.OrderBy(r, "u.status, u.sort_order, u.name", "u.created_at DESC, u.id"))
 		if err != nil {
 			return err
 		}

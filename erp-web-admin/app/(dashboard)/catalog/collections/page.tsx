@@ -33,7 +33,7 @@ export default function CollectionsPage() {
 
   const load = useCallback(() => {
     api
-      .get<{ collections: Collection[] }>("/api/v1/collections")
+      .get<{ collections: Collection[] }>("/api/v1/collections?sort=created")
       .then((d) => {
         setCollections(d.collections);
         setSelected((s) => s || d.collections[0]?.collection_id || "");

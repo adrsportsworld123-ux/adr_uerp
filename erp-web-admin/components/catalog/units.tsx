@@ -27,7 +27,8 @@ export function useUnits(all = false) {
   const [units, setUnits] = useState<Unit[]>([]);
   const load = useCallback(() => {
     api
-      .get<{ units: Unit[] }>("/api/v1/units")
+      // The units list (all) shows newest first; pickers keep the sort order.
+      .get<{ units: Unit[] }>(all ? "/api/v1/units?sort=created" : "/api/v1/units")
       .then((d) => setUnits(all ? d.units : d.units.filter((u) => u.status === "active")))
       .catch(() => {});
   }, [all]);

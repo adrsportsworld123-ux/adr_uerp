@@ -94,8 +94,10 @@ const columns: Column<Customer>[] = [
 
 function CustomersList() {
   const router = useRouter();
+  // Newest first (a column header sorts by it instead).
   const { state, update, apiQuery, activeFilterCount } = useListState({
-    sort: "name",
+    sort: "created",
+    dir: "desc",
     status: "all",
     filterKeys: ["customer_type", "segment"],
   });

@@ -18,14 +18,21 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api, ApiError, DEFAULT_MERCHANT_CODE } from "@/lib/api-client";
+import { api, ApiError, DEFAULT_MERCHANT_CODE, installedMerchantCode } from "@/lib/api-client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
   const [merchantCode, setMerchantCode] = useState(DEFAULT_MERCHANT_CODE);
+  // An installed copy's merchant (public/erp-config.js) replaces the build's
+  // default; window is client-only, so it is read after mount.
+  useEffect(() => {
+    const installed = installedMerchantCode();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- window is client-only; see comment above
+    if (installed) setMerchantCode((c) => (c === DEFAULT_MERCHANT_CODE ? installed : c));
+  }, []);
   const [email, setEmail] = useState("");
   const [requested, setRequested] = useState(false);
   const [busy, setBusy] = useState(false);

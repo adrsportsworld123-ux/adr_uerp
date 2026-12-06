@@ -35,7 +35,8 @@ const config: MasterConfig<TaxSlab, TaxSlabForm> = {
   listKey: "tax_slabs",
   idOf: (t) => t.tax_slab_id,
   permission: "catalog.manage",
-  defaultSort: "name",
+  defaultSort: "created", // newest first; a column header sorts by it instead
+  defaultDir: "desc",
   searchPlaceholder: "Search tax slabs",
   emptyBody: "Add the GST slabs your products fall under, e.g. GST 12% as CGST 6% + SGST 6%.",
   columns: [

@@ -67,6 +67,22 @@ func ParseListParams(r *http.Request, sorts map[string]string, defaultSort strin
 	return p
 }
 
+// NewestFirst: the caller asked for a master list newest first
+// (?sort=created), as the admin's list screens do. Pickers and the POS
+// don't send it and keep each list's own order (name, sort order).
+func NewestFirst(r *http.Request) bool {
+	return r.URL.Query().Get("sort") == "created"
+}
+
+// OrderBy picks the newest-first order when the caller asked for it, else
+// the list's usual one.
+func OrderBy(r *http.Request, usual, newest string) string {
+	if NewestFirst(r) {
+		return newest
+	}
+	return usual
+}
+
 // SQLLimit returns the LIMIT/OFFSET pair to bind: everything (NULL limit)
 // when the request isn't paged.
 func (p ListParams) SQLLimit() (limit any, offset int) {

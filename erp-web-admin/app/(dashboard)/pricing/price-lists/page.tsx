@@ -35,7 +35,7 @@ export default function PriceListsPage() {
   const [price, setPrice] = useState("");
   const [savingItem, setSavingItem] = useState(false);
 
-  const fetchLists = useCallback(() => api.get<{ price_lists: PriceListSummary[] }>("/api/v1/pricing/price-lists"), []);
+  const fetchLists = useCallback(() => api.get<{ price_lists: PriceListSummary[] }>("/api/v1/pricing/price-lists?sort=created"), []);
 
   useEffect(() => {
     fetchLists().then((d) => setLists(d.price_lists)).catch((e) => setError(e instanceof ApiError ? e.message : "Could not load price lists"));

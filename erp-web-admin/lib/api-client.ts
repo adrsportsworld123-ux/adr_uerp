@@ -14,6 +14,11 @@ import { apiBase } from "@/lib/api-base";
 // own merchant, so nothing changes for day-to-day use.
 export const DEFAULT_MERCHANT_CODE = process.env.NEXT_PUBLIC_DEFAULT_MERCHANT_CODE ?? "adr_sports_world";
 
+/** The merchant an installed copy signs in to (public/erp-config.js, written by installer/install.ps1); "" when not set. Client-only. */
+export function installedMerchantCode(): string {
+  return typeof window === "undefined" ? "" : ((window as { ERP_MERCHANT_CODE?: string }).ERP_MERCHANT_CODE ?? "");
+}
+
 export class ApiError extends Error {
   code: string;
   status: number;

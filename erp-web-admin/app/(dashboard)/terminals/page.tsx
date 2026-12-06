@@ -197,7 +197,7 @@ export default function TerminalsPage() {
 
   const load = useCallback(() => {
     api
-      .get<{ terminals: Terminal[] }>("/api/v1/pos-terminals")
+      .get<{ terminals: Terminal[] }>("/api/v1/pos-terminals?sort=created")
       .then((d) => {
         setTerminals(d.terminals);
         setError(null);

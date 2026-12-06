@@ -151,7 +151,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	var manage bool
 	err := h.DB.WithTenant(r.Context(), claims.TenantID, func(ctx context.Context, tx pgx.Tx) error {
 		manage = canManage(ctx, tx, claims.UserID)
-		rows, err := tx.Query(ctx, partnerSelect+` ORDER BY p.status = 'active' DESC, p.name`)
+		rows, err := tx.Query(ctx, partnerSelect+` ORDER BY `+httpx.OrderBy(r, "p.status = 'active' DESC, p.name", "p.created_at DESC, p.id"))
 		if err != nil {
 			return err
 		}

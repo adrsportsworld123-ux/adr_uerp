@@ -20,6 +20,8 @@
 
 # next.js
 /.next/
+# installer/build-package.ps1's build (ERP_PACKAGE=1)
+/.next-package/
 /out/
 
 # production

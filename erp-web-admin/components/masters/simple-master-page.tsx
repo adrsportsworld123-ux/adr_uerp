@@ -27,6 +27,7 @@ export type MasterConfig<T extends MasterRecord, F extends Record<string, string
   idOf: (row: T) => string;
   permission: string;
   defaultSort: string;
+  defaultDir?: "asc" | "desc";
   columns: Column<T>[];
   searchPlaceholder: string;
   emptyBody: string;
@@ -49,7 +50,7 @@ export type MasterConfig<T extends MasterRecord, F extends Record<string, string
 export function SimpleMasterPage<T extends MasterRecord, F extends Record<string, string>>({ config }: { config: MasterConfig<T, F> }) {
   const { can } = usePermissions();
   const allowed = can(config.permission);
-  const { state, update, apiQuery, activeFilterCount } = useListState({ sort: config.defaultSort, status: "active" });
+  const { state, update, apiQuery, activeFilterCount } = useListState({ sort: config.defaultSort, dir: config.defaultDir, status: "active" });
   const list = useServerList<T>(config.path, config.listKey, apiQuery);
 
   const [editing, setEditing] = useState<{ row: T | null; form: F; initial: F } | null>(null);

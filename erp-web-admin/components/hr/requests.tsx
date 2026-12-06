@@ -84,7 +84,8 @@ export function useLeaveTypes(all = false) {
   const [types, setTypes] = useState<LeaveType[]>([]);
   const load = useCallback(() => {
     api
-      .get<{ leave_types: LeaveType[] }>("/api/v1/hr/leave-types")
+      // The leave types list (all) shows newest first; pickers keep the sort order.
+      .get<{ leave_types: LeaveType[] }>(all ? "/api/v1/hr/leave-types?sort=created" : "/api/v1/hr/leave-types")
       .then((d) => setTypes(all ? d.leave_types : d.leave_types.filter((t) => t.status === "active")))
       .catch(() => {});
   }, [all]);

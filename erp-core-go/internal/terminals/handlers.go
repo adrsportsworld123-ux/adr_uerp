@@ -112,7 +112,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 			  AND ($2 = '' OR t.branch_id::text = $2)
 			  AND ($3 = '' OR t.status = $3)
 			  AND ($4 = '' OR t.name ILIKE '%' || $4 || '%' OR b.name ILIKE '%' || $4 || '%')
-			ORDER BY b.name, t.name`, claims.TenantID, branchID, status, search)
+			ORDER BY `+httpx.OrderBy(r, "b.name, t.name", "t.created_at DESC, t.id"), claims.TenantID, branchID, status, search)
 		if err != nil {
 			return err
 		}

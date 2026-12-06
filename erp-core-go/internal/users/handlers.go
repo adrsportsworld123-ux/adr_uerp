@@ -124,7 +124,7 @@ func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
 			       OR u.phone ILIKE '%' || $1 || '%' OR u.employee_code ILIKE '%' || $1 || '%')
 			  AND ($2 = '' OR ($2 = 'locked' AND (u.status = 'locked' OR u.locked_until > now()))
 			       OR ($2 <> 'locked' AND u.status = $2))
-			ORDER BY u.status <> 'active', u.name`, q, status)
+			ORDER BY `+httpx.OrderBy(r, "u.status <> 'active', u.name", "u.created_at DESC, u.id"), q, status)
 		if err != nil {
 			return err
 		}

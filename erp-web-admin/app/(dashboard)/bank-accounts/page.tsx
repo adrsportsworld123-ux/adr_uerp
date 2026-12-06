@@ -38,7 +38,7 @@ export default function BankAccountsPage() {
 
   const load = useCallback(() => {
     api
-      .get<{ bank_accounts: BankAccount[] }>(`/api/v1/bank-accounts${status ? `?status=${status}` : ""}`)
+      .get<{ bank_accounts: BankAccount[] }>(`/api/v1/bank-accounts?sort=created${status ? `&status=${status}` : ""}`)
       .then((d) => {
         setAccounts(d.bank_accounts);
         setError(null);

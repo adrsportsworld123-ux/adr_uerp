@@ -16,8 +16,15 @@ const allowedDevOrigins = [
     .filter(Boolean),
 ];
 
+// installer/build-package.ps1 builds the installed copy with
+// ERP_PACKAGE=1: a self-contained server (output "standalone", run with a
+// bundled node.exe) in its own folder, so it never touches the .next a
+// developer's `next dev` or `next build` is using. Unset: as before.
+const packaging = process.env.ERP_PACKAGE === "1";
+
 const nextConfig: NextConfig = {
   allowedDevOrigins,
+  ...(packaging ? { output: "standalone" as const, distDir: ".next-package", outputFileTracingRoot: __dirname } : {}),
 };
 
 export default nextConfig;

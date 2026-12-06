@@ -61,7 +61,7 @@ export default function UsersPage() {
   const [editing, setEditing] = useState<User | null>(null);
 
   const load = useCallback(() => {
-    const p = new URLSearchParams();
+    const p = new URLSearchParams({ sort: "created" }); // newest first
     if (q.trim()) p.set("q", q.trim());
     if (status) p.set("status", status);
     api

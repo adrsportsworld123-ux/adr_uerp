@@ -148,7 +148,7 @@ func (h *TaxonomyHandler) ListCategories(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	p := httpx.ParseListParams(r, map[string]string{
-		"name": "c.name", "path": "c.path", "products": "6", "updated": "c.updated_at",
+		"name": "c.name", "path": "c.path", "products": "6", "updated": "c.updated_at", "created": "c.created_at",
 	}, "name")
 	status, ok := statusFilter(w, p.Status)
 	if !ok {
@@ -340,7 +340,7 @@ func (h *TaxonomyHandler) ListBrands(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusUnauthorized, "MISSING_TOKEN", "authentication required")
 		return
 	}
-	p := httpx.ParseListParams(r, map[string]string{"name": "b.name", "products": "4", "updated": "b.updated_at"}, "name")
+	p := httpx.ParseListParams(r, map[string]string{"name": "b.name", "products": "4", "updated": "b.updated_at", "created": "b.created_at"}, "name")
 	status, ok := statusFilter(w, p.Status)
 	if !ok {
 		return
@@ -501,7 +501,7 @@ func (h *TaxonomyHandler) ListTaxSlabs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := httpx.ParseListParams(r, map[string]string{
-		"name": "t.name", "rate": "(t.cgst_rate + t.sgst_rate + t.igst_rate + t.cess_rate)", "products": "8",
+		"name": "t.name", "rate": "(t.cgst_rate + t.sgst_rate + t.igst_rate + t.cess_rate)", "products": "8", "created": "t.created_at",
 	}, "name")
 	status, ok := statusFilter(w, p.Status)
 	if !ok {

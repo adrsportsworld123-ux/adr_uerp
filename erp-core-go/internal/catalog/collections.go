@@ -38,7 +38,7 @@ func (h *TaxonomyHandler) ListCollections(w http.ResponseWriter, r *http.Request
 	}
 	list := []collectionResponse{}
 	err := h.DB.WithTenant(r.Context(), claims.TenantID, func(ctx context.Context, tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id, name, COALESCE(season,'') FROM collections ORDER BY name`)
+		rows, err := tx.Query(ctx, `SELECT id, name, COALESCE(season,'') FROM collections ORDER BY `+httpx.OrderBy(r, "name", "created_at DESC, id"))
 		if err != nil {
 			return err
 		}

@@ -7,10 +7,18 @@
 const CONFIGURED = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
 const LOCAL = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
+// An installed copy names its API at run time (public/erp-config.js), so
+// one build serves whatever port the installer chose.
+function configured(): string {
+  const installed = typeof window === "undefined" ? "" : ((window as { ERP_API_BASE_URL?: string }).ERP_API_BASE_URL ?? "");
+  return installed ? installed.replace(/\/$/, "") : CONFIGURED;
+}
+
 export function apiBase(): string {
   if (typeof window === "undefined") return CONFIGURED;
+  const base = configured();
   try {
-    const u = new URL(CONFIGURED);
+    const u = new URL(base);
     const page = window.location.hostname;
     if (LOCAL.has(u.hostname) && !LOCAL.has(page)) {
       u.hostname = page;
@@ -19,5 +27,5 @@ export function apiBase(): string {
   } catch {
     // not a URL we can reason about: use it as given
   }
-  return CONFIGURED;
+  return base;
 }

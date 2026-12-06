@@ -54,7 +54,7 @@ export default function PartnersPage() {
       .then(setSummary)
       .catch((e) => toast.error(message(e, "Could not load the partners")));
     api
-      .get<{ partners: Partner[] }>("/api/v1/partners")
+      .get<{ partners: Partner[] }>("/api/v1/partners?sort=created")
       .then((d) => setPartners(d.partners))
       .catch(() => {});
   }, [allowed, from, to]);
