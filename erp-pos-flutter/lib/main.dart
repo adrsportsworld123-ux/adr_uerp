@@ -48,8 +48,9 @@ const bool kUseSeedTerminal = bool.fromEnvironment('USE_SEED_TERMINAL');
 /// LoginScreen isn't left hidden underneath e.g. the product search screen.
 final GlobalKey<NavigatorState> kNavigatorKey = GlobalKey<NavigatorState>();
 
-void main() {
-  initLocalDbPlatform();
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initLocalDbPlatform();
   runApp(const PosApp());
 }
 

@@ -1,0 +1,37 @@
+{
+  "_comment": "Unattended install: Install.cmd -AnswerFile answers.json. Holds passwords - delete it after installing. A key left out (or null) takes its default; passwords and names have none.",
+
+  "install_dir": "C:\\Program Files\\ADR ERP",
+
+  "install_postgres": true,
+  "pg_host": "localhost",
+  "pg_port": 5432,
+  "pg_user": "postgres",
+  "pg_password": "change-me-postgres",
+
+  "db_name": "adr_erp",
+
+  "legal_name": "My Shop Private Limited",
+  "trade_name": "My Shop",
+  "gstin": "",
+  "merchant_code": "my-shop",
+  "branch_name": "Main",
+  "branch_code": "MAIN",
+
+  "admin_name": "Owner Name",
+  "admin_email": "owner@example.com",
+  "admin_password": "change-me-owner",
+
+  "platform_email": "platform@example.com",
+  "platform_same_password": false,
+  "platform_password": "change-me-platform",
+
+  "plan": "freemium",
+  "trial": false,
+
+  "api_port": 8080,
+  "web_port": 3000,
+  "lan": false,
+
+  "confirm": true
+}

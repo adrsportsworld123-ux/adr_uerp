@@ -37,6 +37,8 @@ var systemAccounts = [][3]string{
 	{"5150", "Telephone & Internet", "expense"}, {"5190", "General Expenses", "expense"},
 	// migrations/078: farm work-in-progress, gains and losses.
 	{"1500", "Livestock & Farm Work-in-Progress", "asset"}, {"4100", "Farm Gains", "income"}, {"5200", "Farm Losses & Mortality", "expense"},
+	// migrations/088: salary paid.
+	{"5300", "Salaries & Wages", "expense"},
 }
 
 // systemExpenseHeads: the expense heads a new merchant starts with

@@ -113,6 +113,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: Users,
     items: [
       { href: "/customers", label: "Customers", match: ["/customers/"] },
+      { href: "/customer-enquiries", label: "Customer Enquiries" },
       { href: "/notifications", label: "Notifications" },
     ],
   },
@@ -185,7 +186,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/hr/leave", label: "Leave & Requests" },
       { href: "/hr/loans", label: "Employee Loans", match: ["/hr/loans/"] },
       { href: "/hr/statutory-config", label: "Statutory Config", feature: "payroll" },
-      { href: "/payroll", label: "Payroll", feature: "payroll", match: ["/payroll/"] },
+      { href: "/payroll", label: "Payroll", feature: "payroll", match: ["/payroll/runs/"] },
+      { href: "/payroll/salary-payments", label: "Salary Payments", feature: "payroll" },
     ],
   },
   {

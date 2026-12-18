@@ -2843,3 +2843,108 @@ export interface ScheduleRegisterLine {
   prescription_id: string | null;
   missing: string[];
 }
+
+// Customer enquiries (erp-core-go migrations/088, §3.93):
+// new -> reviewed -> acknowledged -> addressed.
+export type EnquiryStatus = "new" | "reviewed" | "acknowledged" | "addressed";
+
+export interface EnquiryEvent {
+  event: "created" | "reviewed" | "acknowledged" | "addressed" | "reopened" | "note" | "updated";
+  from_status: string | null;
+  to_status: string | null;
+  note: string | null;
+  performed_by: string | null;
+  performed_by_name: string | null;
+  created_at: string;
+}
+
+export interface CustomerEnquiry {
+  enquiry_id: string;
+  enquiry_number: string;
+  branch_id: string | null;
+  branch: string | null;
+  customer_id: string | null;
+  customer_name: string;
+  phone: string | null;
+  email: string | null;
+  enquiry_type: string;
+  subject: string;
+  details: string | null;
+  item_text: string | null;
+  quantity: string | null;
+  preferred_contact: string;
+  priority: "low" | "normal" | "high" | "urgent";
+  follow_up_on: string | null;
+  source: "pos" | "web_admin";
+  status: EnquiryStatus;
+  assigned_to: string | null;
+  assigned_name: string | null;
+  reviewed_at: string | null;
+  reviewed_by: string | null;
+  acknowledged_at: string | null;
+  acknowledged_by: string | null;
+  acknowledged_via: string | null;
+  addressed_at: string | null;
+  addressed_by: string | null;
+  resolution: string | null;
+  created_by: string | null;
+  created_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+  events?: EnquiryEvent[];
+}
+
+export interface EnquiryList {
+  enquiries: CustomerEnquiry[];
+  counts: Record<EnquiryStatus, number>;
+  total: number;
+  can_manage: boolean;
+}
+
+// Salary paid (erp-core-go migrations/088, §3.93).
+export interface SalaryPayment {
+  salary_payment_id: string;
+  payment_number: string;
+  user_id: string;
+  employee_name: string;
+  employee_code: string | null;
+  branch_id: string | null;
+  payslip_id: string | null;
+  payroll_run_id: string | null;
+  period_month: number;
+  period_year: number;
+  amount: string;
+  paid_on: string;
+  method: "cash" | "bank_transfer" | "cheque";
+  bank_account_id: string | null;
+  bank_account: string | null;
+  issued_cheque_id: string | null;
+  cheque_number: string | null;
+  reference_no: string | null;
+  notes: string | null;
+  status: "posted" | "cancelled";
+  cancel_reason: string | null;
+  cancelled_at: string | null;
+  created_by_name: string | null;
+  created_at: string;
+  net_pay?: string | null;
+  due?: string | null;
+}
+
+export interface SalaryStatusRow {
+  payslip_id: string;
+  user_id: string;
+  name: string;
+  net_pay: string;
+  paid: string;
+  due: string;
+  payment_status: "paid" | "partly_paid" | "unpaid";
+}
+
+export interface RunSalaryStatus {
+  run_status: string;
+  payslips: SalaryStatusRow[];
+  total_net: string;
+  total_paid: string;
+  total_due: string;
+}

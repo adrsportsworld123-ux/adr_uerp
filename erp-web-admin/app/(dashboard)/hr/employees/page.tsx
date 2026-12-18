@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertModal } from "@/components/ui/dialog";
+import { EmployeeSalaryPaid } from "@/components/payroll/employee-salary-paid";
 import { Column, DataTable } from "@/components/data/data-table";
 import { EditDialog, EditField } from "@/components/data/edit-dialog";
 import { MasterRowActions } from "@/components/data/master-actions";
@@ -360,6 +361,8 @@ function EmployeesView() {
               </div>
               <Button onClick={addSalaryStructure} disabled={!newEffectiveFrom || !newBasic}>Save salary structure</Button>
             </div>
+
+            <EmployeeSalaryPaid key={selected.id} userId={selected.id} userName={selected.name} />
           </CardContent>
         </Card>
       )}

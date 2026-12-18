@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PageHeader } from "@/components/data/page-header";
 import { Panel } from "@/components/data/panel";
 import { DownloadPdfButton } from "@/components/data/document-actions";
+import { EmployeeSalaryPaid } from "@/components/payroll/employee-salary-paid";
 import {
   AnyRequest,
   BalancesCard,
@@ -132,6 +133,7 @@ export default function MyHrPage() {
           </TableBody>
         </Table>
       </Panel>
+      {userId && <EmployeeSalaryPaid userId={userId} userName="" mine />}
       {asking === "leave" && <LeaveDialog onClose={() => setAsking(null)} onSaved={refresh} />}
       {asking === "permission" && <PermissionDialog onClose={() => setAsking(null)} onSaved={refresh} />}
       {asking === "regularization" && <RegularizeDialog onClose={() => setAsking(null)} onSaved={refresh} />}

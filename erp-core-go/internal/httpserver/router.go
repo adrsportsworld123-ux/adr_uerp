@@ -22,6 +22,7 @@ import (
 	"erp-core-go/internal/dependencies"
 	"erp-core-go/internal/documents"
 	"erp-core-go/internal/einvoice"
+	"erp-core-go/internal/enquiries"
 	"erp-core-go/internal/expenses"
 	"erp-core-go/internal/farm"
 	"erp-core-go/internal/gst"
@@ -96,6 +97,7 @@ func NewRouter(database *db.DB, issuer *authn.TokenIssuer, devAuthToolsEnabled b
 	auditH := &audit.Handler{DB: database}
 	hrH := &hr.Handler{DB: database}
 	payrollH := &payroll.Handler{DB: database}
+	enquiryH := &enquiries.Handler{DB: database}
 	rbacH := &rbac.Handler{DB: database}
 	apprH := &approvals.Handler{DB: database}
 	aiH := &ai.Handler{DB: database, LLM: llmClient}
@@ -696,6 +698,16 @@ func NewRouter(database *db.DB, issuer *authn.TokenIssuer, devAuthToolsEnabled b
 			protected.Post("/customers", cust.CreateCustomer)
 			protected.Get("/customers", cust.ListCustomers)
 			protected.Get("/customers/{id}", cust.GetCustomer)
+			// Customer enquiries (§3.93, migrations/088): enquiries.create /
+			// enquiries.manage, checked in-handler (what a list shows depends
+			// on which the caller has).
+			protected.Post("/customer-enquiries", enquiryH.Create)
+			protected.Get("/customer-enquiries", enquiryH.List)
+			protected.Get("/customer-enquiries/{id}", enquiryH.Get)
+			protected.Patch("/customer-enquiries/{id}", enquiryH.Update)
+			protected.Post("/customer-enquiries/{id}/status", enquiryH.SetStatus)
+			protected.Post("/customer-enquiries/{id}/reopen", enquiryH.Reopen)
+			protected.Post("/customer-enquiries/{id}/notes", enquiryH.AddNote)
 			protected.Patch("/customers/{id}", cust.UpdateCustomer)
 			protected.Get("/customers/{id}/loyalty", loy.GetCustomerLoyalty)
 			protected.Get("/customers/{id}/credit", cust.GetCustomerCredit)
@@ -949,6 +961,17 @@ func NewRouter(database *db.DB, issuer *authn.TokenIssuer, devAuthToolsEnabled b
 			protected.Get("/payroll/payslips/{id}/pdf", payrollH.PayslipPDF)
 			protected.With(authn.RequirePermission(database, "payroll.manage")).
 				Get("/payroll/runs/{id}/payslips", payrollH.RunPayslips)
+			// Salary paid (§3.93, migrations/088).
+			protected.With(authn.RequirePermission(database, "payroll.manage")).
+				Post("/payroll/salary-payments", payrollH.CreateSalaryPayment)
+			protected.With(authn.RequirePermission(database, "payroll.manage")).
+				Get("/payroll/salary-payments", payrollH.ListSalaryPayments)
+			protected.With(authn.RequirePermission(database, "payroll.manage")).
+				Post("/payroll/salary-payments/{id}/cancel", payrollH.CancelSalaryPayment)
+			protected.With(authn.RequirePermission(database, "payroll.manage")).
+				Get("/payroll/runs/{id}/salary-status", payrollH.RunSalaryStatus)
+			// One employee's salary paid: your own, any with payroll.manage (in-handler).
+			protected.Get("/payroll/employees/{id}/salary-payments", payrollH.EmployeeSalaryPayments)
 
 			protected.With(authn.RequirePermission(database, "rbac.manage")).
 				Get("/rbac/permissions", rbacH.ListPermissions)

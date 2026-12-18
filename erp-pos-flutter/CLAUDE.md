@@ -197,6 +197,8 @@ device's cart view ever looks wrong.
 
 **Previous outstanding (2026-11-18, erp-core-go §3.92).** The payment sheet reads the customer's earlier outstanding (`AppSession.loadPreviousDue`, online only) and shows `_PreviousDueRow`: kept on the bill by default (switch `previous-due-keep`), all of it collected unless "Change amount" sets another (0 = shown, nothing collected). The amount due is the bill plus it; credit can't pay it (single credit is blocked, a credit split leaves room for it). `_PaymentResult.previousDueCollect` goes to `session.checkout(previousDueCollect:)`; the receipt screen shows Previous due / Collected now / against … / Total received / Balance due from `ReceiptData.previousDue`. Tested in `test/previous_due_test.dart`.
 
+**Customer enquiries (2026-12-06, erp-core-go §3.93).** Menu → Customer enquiries (`lib/screens/enquiries_screen.dart`, online only, never queued offline): the cashier's open enquiries (everyone's for `enquiries.manage`, with "Only mine"), `EnquiryFormDialog` (starts from the cart's customer; a phone matching exactly one customer links them; one idempotency key per opening; sends `pos_terminal_id`) and `EnquiryDetailDialog` (history, notes, and for a manager Reviewed / Acknowledged / Addressed). Tested in `test/enquiries_test.dart`.
+
 **Not yet built:** on-device verification of offline sync, printing, and
 PIN-login against real Android/iOS hardware or a real network thermal
 printer — this environment has never had either. Everything above is

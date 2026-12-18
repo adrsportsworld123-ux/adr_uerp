@@ -9,13 +9,15 @@
 // Each payslip downloads as a PDF, and "Print all payslips" opens the run's
 // payslips to print together (erp-core-go §3.78). The Leave column is what
 // reduced the days paid: approved leave paid / unpaid, absences, and
-// permission minutes beyond the free limit.
+// permission minutes beyond the free limit. A finalized run's payslips
+// show whether the salary was paid (erp-core-go §3.93): paid / partly paid
+// / unpaid, with "Pay" to record it (Payroll › Salary Payments lists them).
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Printer } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api-client";
-import { CommissionRule, PayrollRun, ChallanSummary, Payslip } from "@/lib/types";
+import { CommissionRule, PayrollRun, ChallanSummary, Payslip, RunSalaryStatus } from "@/lib/types";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DownloadPdfButton } from "@/components/data/document-actions";
 import { Input } from "@/components/ui/input";
@@ -24,6 +26,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/data/page-header";
+import { StatusChip } from "@/components/data/status-chip";
+import { PaySalaryDialog, SalaryPrefill } from "@/components/payroll/salary-payment";
 
 /** "4 paid, 1 unpaid · absent 1 · 90 min" — what reduced the days paid. */
 function leaveText(p: Payslip): string {
@@ -48,6 +52,20 @@ export default function PayrollPage() {
   const [selectedRun, setSelectedRun] = useState<PayrollRun | null>(null);
   const [challan, setChallan] = useState<ChallanSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [salary, setSalary] = useState<RunSalaryStatus | null>(null);
+  const [paying, setPaying] = useState<SalaryPrefill | null>(null);
+
+  const runId = selectedRun?.id;
+  const runFinal = selectedRun?.status === "finalized";
+  const loadSalary = useCallback(() => {
+    if (!runId || !runFinal) return;
+    api
+      .get<RunSalaryStatus>(`/api/v1/payroll/runs/${runId}/salary-status`)
+      .then(setSalary)
+      .catch(() => setSalary(null));
+  }, [runId, runFinal]);
+  useEffect(loadSalary, [loadSalary]);
+  const paidRow = (payslipId?: string) => (runFinal && salary ? salary.payslips.find((x) => x.payslip_id === payslipId) : undefined);
 
   const load = useCallback(() => {
     api
@@ -104,6 +122,7 @@ export default function PayrollPage() {
 
   async function viewRun(id: string) {
     const run = await api.get<PayrollRun>(`/api/v1/payroll/runs/${id}`);
+    setSalary(null);
     setSelectedRun(run);
     setChallan(null);
   }
@@ -247,6 +266,15 @@ export default function PayrollPage() {
             {selectedRun.skipped_employees && selectedRun.skipped_employees.length > 0 && (
               <p className="text-xs text-muted-foreground">Skipped: {selectedRun.skipped_employees.join("; ")}</p>
             )}
+            {runFinal && salary && (
+              <p className="text-sm" data-testid="salary-summary">
+                Salary paid <strong>₹{salary.total_paid}</strong> of ₹{salary.total_net}
+                {Number(salary.total_due) > 0 ? <> · <strong>₹{salary.total_due}</strong> still to pay</> : " · all paid"}{" "}
+                <Link href="/payroll/salary-payments" className="text-muted-foreground underline-offset-4 hover:underline">
+                  Salary payments
+                </Link>
+              </p>
+            )}
             {challan && (
               <div className="text-sm border rounded-lg p-3 flex flex-col gap-1">
                 <div className="flex gap-6 flex-wrap">
@@ -274,6 +302,7 @@ export default function PayrollPage() {
                   <TableHead>TDS</TableHead>
                   <TableHead>Loan</TableHead>
                   <TableHead>Net pay</TableHead>
+                  {runFinal && <TableHead>Salary paid</TableHead>}
                   <TableHead className="text-right">Payslip</TableHead>
                 </TableRow>
               </TableHeader>
@@ -292,6 +321,37 @@ export default function PayrollPage() {
                     <TableCell>{p.tds_amount}</TableCell>
                     <TableCell title="Employee loan and advance instalments">{Number(p.loan_deduction ?? 0) > 0 ? p.loan_deduction : "—"}</TableCell>
                     <TableCell className="font-medium">{p.net_pay}</TableCell>
+                    {runFinal && (
+                      <TableCell>
+                        {(() => {
+                          const row = paidRow(p.payslip_id);
+                          if (!row) return "—";
+                          return (
+                            <div className="flex items-center gap-2">
+                              <StatusChip status={row.payment_status} label={row.payment_status === "partly_paid" ? `Due ₹${row.due}` : undefined} />
+                              {row.payment_status !== "paid" && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() =>
+                                    setPaying({
+                                      userId: p.user_id,
+                                      userName: p.name,
+                                      payslipId: p.payslip_id,
+                                      month: selectedRun.period_month,
+                                      year: selectedRun.period_year,
+                                      due: row.due,
+                                    })
+                                  }
+                                >
+                                  Pay
+                                </Button>
+                              )}
+                            </div>
+                          );
+                        })()}
+                      </TableCell>
+                    )}
                     <TableCell className="text-right">
                       {p.payslip_id && <DownloadPdfButton path={`/api/v1/payroll/payslips/${p.payslip_id}/pdf`} label={`Payslip of ${p.name}`} size="icon-sm" />}
                     </TableCell>
@@ -302,6 +362,7 @@ export default function PayrollPage() {
           </CardContent>
         </Card>
       )}
+      {paying && <PaySalaryDialog prefill={paying} onClose={() => setPaying(null)} onDone={loadSalary} />}
     </div>
   );
 }

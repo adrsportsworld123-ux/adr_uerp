@@ -12,6 +12,7 @@ import '../ui/format.dart';
 import '../ui/open_price_dialog.dart';
 import '../ui/theme.dart';
 import 'attendance_screen.dart';
+import 'enquiries_screen.dart';
 import 'held_orders_screen.dart';
 import 'orders_screen.dart';
 import 'printer_settings_screen.dart';
@@ -403,6 +404,9 @@ class _PosScreenState extends State<PosScreen> {
         _openSearch();
       case _MenuAction.productLookup:
         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _scoped(const ProductSearchScreen(lookupMode: true))));
+        _refocusScan();
+      case _MenuAction.enquiries:
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _scoped(const EnquiriesScreen())));
         _refocusScan();
       case _MenuAction.syncNow:
         await _sync();

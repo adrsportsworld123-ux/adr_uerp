@@ -1,2 +1,2 @@
-/// No dart:ffi (web): nothing to set up.
-void initLocalDbPlatform() {}
+/// Web: sqflite's default (no FFI, no folder to choose).
+Future<void> initLocalDbPlatform() async {}

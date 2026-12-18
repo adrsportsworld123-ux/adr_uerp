@@ -2446,6 +2446,89 @@ class ApiClient {
     return DownloadedFile(name, resp.bodyBytes);
   }
 
+  // Customer enquiries (erp-core-go §3.93): taken at the till, worked
+  // through reviewed → acknowledged → addressed in the back office (or
+  // here, with enquiries.manage).
+
+  /// POST /customer-enquiries. [idempotencyKey] is one per form opening, so
+  /// a retry after a dropped connection saves the enquiry once.
+  Future<CustomerEnquiry> createEnquiry({
+    String? customerId,
+    required String customerName,
+    required String phone,
+    String email = '',
+    required String enquiryType,
+    required String subject,
+    String itemText = '',
+    String quantity = '',
+    String details = '',
+    String preferredContact = 'phone',
+    String priority = 'normal',
+    String? followUpOn,
+    required String idempotencyKey,
+  }) async {
+    final resp = await _http.post(
+      Uri.parse('$baseUrl/api/v1/customer-enquiries'),
+      headers: _authHeaders,
+      body: jsonEncode({
+        if (customerId != null) 'customer_id': customerId,
+        'customer_name': customerName,
+        'phone': phone,
+        'email': email,
+        'enquiry_type': enquiryType,
+        'subject': subject,
+        'item_text': itemText,
+        'quantity': quantity,
+        'details': details,
+        'preferred_contact': preferredContact,
+        'priority': priority,
+        if (followUpOn != null) 'follow_up_on': followUpOn,
+        if (terminalId != null) 'pos_terminal_id': terminalId,
+        'source': 'pos',
+        'idempotency_key': idempotencyKey,
+      }),
+    );
+    return CustomerEnquiry.fromJson(_decode(resp));
+  }
+
+  /// GET /customer-enquiries — the ones this user took (or everyone's, with
+  /// enquiries.manage, when [mine] is false); open ones first.
+  Future<EnquiryPage> listEnquiries({String status = 'open', bool mine = true, String query = ''}) async {
+    final uri = Uri.parse('$baseUrl/api/v1/customer-enquiries').replace(queryParameters: {
+      if (status.isNotEmpty) 'status': status,
+      if (mine) 'mine': '1',
+      if (query.isNotEmpty) 'q': query,
+      'limit': '100',
+    });
+    final body = _decode(await _http.get(uri, headers: _authHeaders));
+    return EnquiryPage(
+      enquiries: (body['enquiries'] as List<dynamic>).map((e) => CustomerEnquiry.fromJson(e as Map<String, dynamic>)).toList(),
+      canManage: body['can_manage'] as bool? ?? false,
+      counts: (body['counts'] as Map<String, dynamic>? ?? {}).map((k, v) => MapEntry(k, (v as num).toInt())),
+    );
+  }
+
+  Future<CustomerEnquiry> getEnquiry(String id) async {
+    final resp = await _http.get(Uri.parse('$baseUrl/api/v1/customer-enquiries/$id'), headers: _authHeaders);
+    return CustomerEnquiry.fromJson(_decode(resp));
+  }
+
+  /// POST /customer-enquiries/{id}/status (enquiries.manage): reviewed,
+  /// acknowledged (with [acknowledgedVia]) or addressed (with [resolution]).
+  Future<CustomerEnquiry> setEnquiryStatus(String id, String status, {String note = '', String acknowledgedVia = '', String resolution = ''}) async {
+    final resp = await _http.post(
+      Uri.parse('$baseUrl/api/v1/customer-enquiries/$id/status'),
+      headers: _authHeaders,
+      body: jsonEncode({'status': status, 'note': note, 'acknowledged_via': acknowledgedVia, 'resolution': resolution}),
+    );
+    return CustomerEnquiry.fromJson(_decode(resp));
+  }
+
+  Future<CustomerEnquiry> addEnquiryNote(String id, String note) async {
+    final resp = await _http.post(Uri.parse('$baseUrl/api/v1/customer-enquiries/$id/notes'), headers: _authHeaders, body: jsonEncode({'note': note}));
+    return CustomerEnquiry.fromJson(_decode(resp));
+  }
+
   Future<List<Customer>> searchCustomers(String query) async {
     final uri = Uri.parse('$baseUrl/api/v1/customers').replace(queryParameters: {'q': query, 'limit': '20'});
     final resp = await _http.get(uri, headers: _authHeaders);
@@ -3126,4 +3209,96 @@ class SalesSettings {
               b['branch_id'] as String: b['effective_open_price_first'] as bool,
         },
       );
+}
+
+/// One customer enquiry (erp-core-go §3.93).
+class CustomerEnquiry {
+  final String id;
+  final String number;
+  final String customerName;
+  final String? phone;
+  final String? email;
+  final String enquiryType;
+  final String subject;
+  final String? details;
+  final String? itemText;
+  final String? quantity;
+  final String preferredContact;
+  final String priority;
+  final String? followUpOn;
+  /// new | reviewed | acknowledged | addressed
+  final String status;
+  final String? resolution;
+  final String? assignedName;
+  final String? createdByName;
+  final String createdAt;
+  final List<EnquiryEvent> events;
+
+  CustomerEnquiry({
+    required this.id,
+    required this.number,
+    required this.customerName,
+    this.phone,
+    this.email,
+    required this.enquiryType,
+    required this.subject,
+    this.details,
+    this.itemText,
+    this.quantity,
+    required this.preferredContact,
+    required this.priority,
+    this.followUpOn,
+    required this.status,
+    this.resolution,
+    this.assignedName,
+    this.createdByName,
+    required this.createdAt,
+    this.events = const [],
+  });
+
+  factory CustomerEnquiry.fromJson(Map<String, dynamic> j) => CustomerEnquiry(
+        id: j['enquiry_id'] as String,
+        number: j['enquiry_number'] as String,
+        customerName: j['customer_name'] as String? ?? '',
+        phone: j['phone'] as String?,
+        email: j['email'] as String?,
+        enquiryType: j['enquiry_type'] as String? ?? 'other',
+        subject: j['subject'] as String? ?? '',
+        details: j['details'] as String?,
+        itemText: j['item_text'] as String?,
+        quantity: j['quantity'] as String?,
+        preferredContact: j['preferred_contact'] as String? ?? 'phone',
+        priority: j['priority'] as String? ?? 'normal',
+        followUpOn: j['follow_up_on'] as String?,
+        status: j['status'] as String? ?? 'new',
+        resolution: j['resolution'] as String?,
+        assignedName: j['assigned_name'] as String?,
+        createdByName: j['created_by_name'] as String?,
+        createdAt: j['created_at'] as String? ?? '',
+        events: (j['events'] as List<dynamic>? ?? []).map((e) => EnquiryEvent.fromJson(e as Map<String, dynamic>)).toList(),
+      );
+}
+
+class EnquiryEvent {
+  final String event;
+  final String? note;
+  final String? byName;
+  final String at;
+
+  EnquiryEvent({required this.event, this.note, this.byName, required this.at});
+
+  factory EnquiryEvent.fromJson(Map<String, dynamic> j) => EnquiryEvent(
+        event: j['event'] as String,
+        note: j['note'] as String?,
+        byName: j['performed_by_name'] as String?,
+        at: j['created_at'] as String? ?? '',
+      );
+}
+
+class EnquiryPage {
+  final List<CustomerEnquiry> enquiries;
+  final bool canManage;
+  final Map<String, int> counts;
+
+  EnquiryPage({required this.enquiries, required this.canManage, required this.counts});
 }

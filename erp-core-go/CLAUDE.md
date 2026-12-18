@@ -182,6 +182,10 @@ A credit sale's payment, from anywhere, goes through `customers.ApplyReceivableP
 
 A customer's earlier credit collected at checkout (`previous_due: {collect}`, §3.92) is taken from the non-credit tenders (`splitTenders`) before the sale's own payment checks, and paid oldest-first through `customers.ApplyReceivablePayment` with `CollectedWithOrderID`; the sale's own payments and journal never include it. Read it with `loadPreviousDue`, which (with `previousDueColumns`) keeps every sale working on a database without migrations/087.
 
+## Customer enquiries and salary paid (2026-12-06)
+
+Enquiries (`internal/enquiries`, §3.93) move only forward through `SetStatus` (reopen is its own endpoint) and every change writes a `customer_enquiry_events` row; permission checks are in-handler (`enquiries.create` / `enquiries.manage`). Salary paid goes through `CreateSalaryPayment` (Dr 5300 Salaries & Wages, Cr cash/bank): against a payslip it is capped at net pay less what was paid, and a month that has a payslip is always linked to it. Finalizing a run still posts no salary expense.
+
 ## Repo layout
 
 ```

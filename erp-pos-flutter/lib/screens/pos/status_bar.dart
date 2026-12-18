@@ -106,7 +106,7 @@ class _AttendanceChip extends StatelessWidget {
   }
 }
 
-enum _MenuAction { heldOrders, salesHistory, tillReports, productSearch, productLookup, syncNow, syncQueue, printer, signOut }
+enum _MenuAction { heldOrders, salesHistory, tillReports, productSearch, productLookup, enquiries, syncNow, syncQueue, printer, signOut }
 
 class _StatusBar extends StatelessWidget implements PreferredSizeWidget {
   final bool busy;
@@ -225,6 +225,11 @@ class _StatusBar extends StatelessWidget implements PreferredSizeWidget {
                     value: _MenuAction.productLookup,
                     enabled: !offline,
                     child: ListTile(leading: const Icon(Icons.sell_outlined), title: Text(tr('Product lookup · price, stock, labels'))),
+                  ),
+                  PopupMenuItem(
+                    value: _MenuAction.enquiries,
+                    enabled: !offline,
+                    child: ListTile(leading: const Icon(Icons.contact_support_outlined), title: Text(tr('Customer enquiries'))),
                   ),
                   PopupMenuItem(value: _MenuAction.syncNow, child: ListTile(leading: const Icon(Icons.sync), title: Text(tr('Sync now')))),
                   PopupMenuItem(
