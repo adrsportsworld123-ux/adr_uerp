@@ -5,6 +5,7 @@ import '../api/api_client.dart';
 import '../l10n/l10n.dart';
 import '../state/session.dart';
 import 'approval_pin_pad.dart';
+import 'expiry_alert_dialog.dart';
 import 'format.dart';
 
 /// Adds [product] to the cart, asking for the price first when it's an
@@ -14,6 +15,21 @@ import 'format.dart';
 /// added; on false, [AppSession.lastError] says why (null = the cashier
 /// cancelled).
 Future<bool> addProductToCart(BuildContext context, AppSession session, ProductLookup product, double quantity) async {
+  final ok = await _addProductToCart(context, session, product, quantity);
+  // erp-core-go §3.94: expired / expiring-soon popup, after the line is in
+  // (judged on the batch it drew) or after a STOCK_EXPIRED refusal (which
+  // batch and date). Online only; any failure just means no popup.
+  if (ok || session.lastAddExpired) {
+    final alert = await session.expiryAlertFor(product.variantId, refused: !ok);
+    if (alert != null && context.mounted) {
+      if (!ok) session.clearLastError(); // the popup says it
+      await showExpiryAlert(context, alert);
+    }
+  }
+  return ok;
+}
+
+Future<bool> _addProductToCart(BuildContext context, AppSession session, ProductLookup product, double quantity) async {
   var ok = await session.addToCart(product, quantity);
   var prompt = session.openPricePrompt;
   OpenPriceEntry? last;

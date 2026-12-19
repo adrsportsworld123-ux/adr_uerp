@@ -154,6 +154,13 @@ class AppSession extends ChangeNotifier {
   String? _lastError;
   String? get lastError => _lastError;
 
+  /// The last addToCart was refused because the item's stock has expired
+  /// (STOCK_EXPIRED); the expiry popup then says which batch and date.
+  bool lastAddExpired = false;
+
+  /// Drops [lastError] once a popup has said the same thing.
+  void clearLastError() => _lastError = null;
+
   // Customer/loyalty/discount/promotions/void are all live-API-only
   // features (Phase 3/4) — they have no equivalent in OfflineStore's
   // local schema, which only ever models the walking-skeleton cart shape
@@ -444,6 +451,7 @@ class AppSession extends ChangeNotifier {
 
   Future<bool> addToCart(ProductLookup product, double quantity, {OpenPriceEntry? openPrice}) async {
     _lastError = null;
+    lastAddExpired = false;
     openPricePrompt = null;
     // Known open-price item and no price yet: ask before any round trip.
     if (product.openPrice != null && openPrice == null) {
@@ -489,9 +497,11 @@ class AppSession extends ChangeNotifier {
       }
       _lastError = switch (e.code) {
         'STOCK_UNAVAILABLE' => tr('Not enough stock available for that quantity'),
+        'STOCK_EXPIRED' => tr('This item has expired and can\'t be sold'),
         'OPEN_PRICE_NOT_APPROVED' => tr('Approval failed. Check the manager\'s employee code and PIN.'),
         _ => e.message,
       };
+      lastAddExpired = e.code == 'STOCK_EXPIRED';
       notifyListeners();
       return false;
     } catch (e) {
@@ -629,6 +639,34 @@ class AppSession extends ChangeNotifier {
   /// than silently no-op-ing against a local order the server has never
   /// seen.
   bool get _canUseLiveOnlyFeatures => currentOrder != null && !_currentOrderIsLocal && !offlineMode;
+
+  // ------------------------------------------------- expiry alert (§3.94)
+  // Items without batch tracking (the server said not_tracked): no more
+  // calls for them this session, so ordinary scanning costs nothing extra.
+  final Set<String> _expiryNotTracked = {};
+  // "order|variant|status" already shown, so scanning the same expiring
+  // item ten times doesn't pop up ten times. An expired refusal always shows.
+  final Set<String> _expiryShown = {};
+
+  /// The expired / expiring-soon popup for an item just added (or refused
+  /// as expired, [refused]): null when there's nothing to show, offline,
+  /// or on any error. Read-only and never throws, so it can't stop a sale.
+  Future<ExpiryAlert?> expiryAlertFor(String variantId, {bool refused = false}) async {
+    if (offlineMode || _currentOrderIsLocal || _expiryNotTracked.contains(variantId)) return null;
+    final orderId = refused ? null : currentOrder?.orderId;
+    try {
+      final a = await api.expiryAlert(branchId: branchId, variantId: variantId, orderId: orderId);
+      if (!a.trackBatch) _expiryNotTracked.add(variantId);
+      if (!a.showPopup) return null;
+      if (!a.expired) {
+        final key = '${currentOrder?.orderId ?? ''}|$variantId|${a.status}';
+        if (!_expiryShown.add(key)) return null;
+      }
+      return a;
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<bool> updateLineQuantity(String lineId, double quantity) async {
     if (!_canUseLiveOnlyFeatures) {

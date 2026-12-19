@@ -32,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { VariantBatches } from "@/components/inventory/variant-batches";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SearchSelect } from "@/components/data/search-select";
@@ -512,8 +513,13 @@ function VariantSection({
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={trackBatch} disabled={hasStock} onChange={(e) => setTrackBatch(e.target.checked)} />
           Batch / expiry tracking
-          {hasStock && <span className="text-xs text-muted-foreground">— can only be switched while this variant holds no stock</span>}
+          {hasStock && (
+            <span className="text-xs text-muted-foreground">
+              — can only be switched here while this variant holds no stock{variant.track_batch ? "" : "; use “Start expiry tracking” below"}
+            </span>
+          )}
         </label>
+        <VariantBatches variant={variant} onChanged={() => void reload()} />
         {variant.mrp_lot_of ? (
           <p className="text-sm text-muted-foreground">
             Scans with {lotOf ? `${lotOf.sku}'s` : "its item's"} barcode{variant.original_barcode ? ` (${variant.original_barcode})` : ""}: the till takes this

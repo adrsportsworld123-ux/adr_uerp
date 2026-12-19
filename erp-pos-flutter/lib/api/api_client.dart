@@ -88,6 +88,84 @@ class OpenPriceRange {
   }
 }
 
+/// One batch in an [ExpiryAlert] (erp-core-go §3.94).
+class ExpiryAlertBatch {
+  final String batchNo;
+  final String? expiryDate; // YYYY-MM-DD
+  final int? daysUntilExpiry; // negative = past its date
+  final String quantity;
+  final String? reason; // expired | short_shelf_life, for a batch that can't be sold
+
+  ExpiryAlertBatch({required this.batchNo, this.expiryDate, this.daysUntilExpiry, required this.quantity, this.reason});
+
+  factory ExpiryAlertBatch.fromJson(Map<String, dynamic> j) => ExpiryAlertBatch(
+        batchNo: j['batch_no'] as String? ?? '',
+        expiryDate: j['expiry_date'] as String?,
+        daysUntilExpiry: (j['days_until_expiry'] as num?)?.toInt(),
+        quantity: j['quantity'] as String? ?? '',
+        reason: j['reason'] as String?,
+      );
+}
+
+/// GET /inventory/expiry-alert (erp-core-go §3.94): the popup after an
+/// item is scanned or added. [status] is expired | expiring_soon |
+/// expired_on_shelf | ok | not_tracked | off.
+class ExpiryAlert {
+  final String variantId;
+  final String productName;
+  final String sku;
+  final bool trackBatch;
+  final int alertDays;
+  final String status;
+  final bool showPopup;
+  final ExpiryAlertBatch? nextBatch;
+  final List<ExpiryAlertBatch> cartBatches;
+  final List<ExpiryAlertBatch> expiringBatches;
+  final List<ExpiryAlertBatch> expiredBatches;
+
+  ExpiryAlert({
+    required this.variantId,
+    required this.productName,
+    required this.sku,
+    required this.trackBatch,
+    required this.alertDays,
+    required this.status,
+    required this.showPopup,
+    this.nextBatch,
+    this.cartBatches = const [],
+    this.expiringBatches = const [],
+    this.expiredBatches = const [],
+  });
+
+  static List<ExpiryAlertBatch> _list(dynamic v) =>
+      (v as List<dynamic>? ?? const []).map((e) => ExpiryAlertBatch.fromJson(e as Map<String, dynamic>)).toList();
+
+  factory ExpiryAlert.fromJson(Map<String, dynamic> j) => ExpiryAlert(
+        variantId: j['variant_id'] as String? ?? '',
+        productName: j['product_name'] as String? ?? '',
+        sku: j['sku'] as String? ?? '',
+        trackBatch: j['track_batch'] as bool? ?? false,
+        alertDays: (j['alert_days'] as num?)?.toInt() ?? 0,
+        status: j['status'] as String? ?? 'ok',
+        showPopup: j['show_popup'] as bool? ?? false,
+        nextBatch: j['next_batch'] == null ? null : ExpiryAlertBatch.fromJson(j['next_batch'] as Map<String, dynamic>),
+        cartBatches: _list(j['cart_batches']),
+        expiringBatches: _list(j['expiring_batches']),
+        expiredBatches: _list(j['expired_batches']),
+      );
+
+  bool get expired => status == 'expired';
+
+  /// The batches to name under "expiring soon": what this cart drew when
+  /// that is inside the window, else every sellable batch inside it.
+  List<ExpiryAlertBatch> get soonBatches {
+    final inCart = cartBatches.where((b) => b.daysUntilExpiry != null && b.daysUntilExpiry! <= alertDays).toList();
+    return inCart.isNotEmpty ? inCart : expiringBatches;
+  }
+
+  bool get soonInCart => cartBatches.any((b) => b.daysUntilExpiry != null && b.daysUntilExpiry! <= alertDays);
+}
+
 class ProductLookup {
   final String productId;
   final String productName;
@@ -2086,6 +2164,18 @@ class ApiClient {
       headers: _authHeaders,
     );
     return ProductLookup.fromJson(_decode(resp));
+  }
+
+  /// erp-core-go §3.94: whether an item just scanned or added is expired
+  /// or expiring soon at this branch, under the merchant's expiry rule.
+  /// Read-only; [orderId] judges "expiring soon" on the batch this cart drew.
+  Future<ExpiryAlert> expiryAlert({required String branchId, required String variantId, String? orderId}) async {
+    final params = {'branch_id': branchId, 'variant_id': variantId};
+    if (orderId != null && orderId.isNotEmpty) params['order_id'] = orderId;
+    final resp = await _http
+        .get(Uri.parse('$baseUrl/api/v1/inventory/expiry-alert').replace(queryParameters: params), headers: _authHeaders)
+        .timeout(const Duration(seconds: 5));
+    return ExpiryAlert.fromJson(_decode(resp));
   }
 
   Future<List<CatalogCategory>> listCategories() async {

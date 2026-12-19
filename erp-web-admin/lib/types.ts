@@ -1020,6 +1020,70 @@ export interface ExpiringBatch {
   expiry_date: string | null;
   quantity_remaining: string;
   days_until_expiry: number | null;
+  // §3.94 (additive): for showing and writing off a batch.
+  branch_name?: string;
+  cost_price?: string;
+  track_batch?: boolean;
+}
+
+// GET /inventory/expiring-batches?status= (§3.94).
+export type ExpiryReportStatus = "expiring" | "expired" | "no_expiry" | "all";
+
+// GET /inventory/expiry-alert (§3.94): what a popup says after an item is
+// added to a sale. Mirrors internal/inventory/expiry_alert.go.
+export type ExpiryAlertStatus = "expired" | "expiring_soon" | "expired_on_shelf" | "ok" | "not_tracked" | "off";
+
+export interface ExpiryAlertBatch {
+  batch_no: string;
+  expiry_date: string | null;
+  days_until_expiry: number | null;
+  quantity: string;
+  reason?: "expired" | "short_shelf_life";
+  in_cart?: boolean;
+}
+
+export interface ExpiryAlert {
+  variant_id: string;
+  branch_id: string;
+  product_name: string;
+  sku: string;
+  track_batch: boolean;
+  enabled: boolean;
+  alert_days: number;
+  min_shelf_life_days: number;
+  status: ExpiryAlertStatus;
+  show_popup: boolean;
+  next_batch: ExpiryAlertBatch | null;
+  cart_batches: ExpiryAlertBatch[];
+  expiring_batches: ExpiryAlertBatch[];
+  expired_batches: ExpiryAlertBatch[];
+}
+
+// GET /inventory/variants/{id}/branches: one variant's stock per branch.
+export interface VariantBranchStock {
+  branch_id: string;
+  branch_name: string;
+  on_hand: string;
+  reserved: string;
+  available: string;
+  reorder_point: string;
+}
+
+// GET /inventory/expiry-rules (§3.94).
+export interface CategoryExpiryRule {
+  category_id: string;
+  name: string;
+  path: string;
+  expiry_alert_days: number | null;
+  min_shelf_life_days: number;
+  effective_alert_days: number;
+}
+
+export interface ExpiryRules {
+  enabled: boolean;
+  alert_days: number;
+  categories: CategoryExpiryRule[];
+  available: boolean;
 }
 
 // Phase 8: Vertical Expansion — Pharmacy. Mirrors internal/pharmacy/prescriptions.go.

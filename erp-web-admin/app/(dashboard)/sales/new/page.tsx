@@ -22,7 +22,7 @@ import { useRouter } from "next/navigation";
 import { Ban, Loader2, Minus, Pencil, Plus, Trash2, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError, SEED_BRANCH_ID } from "@/lib/api-client";
-import { Branch, CartOrder, Customer, PreviousDue } from "@/lib/types";
+import { Branch, CartOrder, Customer, ExpiryAlert, PreviousDue } from "@/lib/types";
 import { METHOD_LABEL, qty, rupees } from "@/lib/format";
 import { missingPermissionHint, usePermissions } from "@/lib/permissions";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ import { PlaceOfSupply, TaxRowsDl } from "@/components/tax/tax-breakup";
 import { PageHeader } from "@/components/data/page-header";
 import { MrpDiscountNote, MrpNote, SavingsRowsDl } from "@/components/sales/mrp";
 import { ProductPicker, VariantOption } from "@/components/data/product-picker";
+import { checkExpiryAlert, ExpiryAlertDialog } from "@/components/inventory/expiry-alert";
 
 import { currencySymbol } from "@/lib/currency";
 type OpenPrice = { min: string; max: string; approval_above: string | null };
@@ -62,6 +63,7 @@ export default function NewSalePage() {
   // printed on the receipt and invoice instead of the catalog name.
   const [description, setDescription] = useState("");
   const [editing, setEditing] = useState<{ lineId: string; text: string } | null>(null);
+  const [expiryAlert, setExpiryAlert] = useState<ExpiryAlert | null>(null);
   const [price, setPrice] = useState("");
   const [approverCode, setApproverCode] = useState("");
   const [approverPin, setApproverPin] = useState("");
@@ -206,6 +208,8 @@ export default function NewSalePage() {
       }
       const o = await api.post<CartOrder>(`/api/v1/sales/orders/${id}/lines`, body);
       setOrder(o);
+      // §3.94: expired / expiring-soon popup, judged on the batch this cart drew.
+      void checkExpiryAlert(branchId, picked.variantId, id).then((a) => a && setExpiryAlert(a));
       setPicked(null);
       setAddQty("1");
       setOpenPrice(null);
@@ -220,6 +224,14 @@ export default function NewSalePage() {
         setPrice(d.suggested_price);
       } else {
         setError(e instanceof ApiError ? e.message : "Could not add the item");
+        // Refused as expired: say which batch and date.
+        if (e instanceof ApiError && e.code === "STOCK_EXPIRED") {
+          void checkExpiryAlert(branchId, picked.variantId).then((a) => {
+            if (!a) return;
+            setError(null); // the popup says it, with the batches and dates
+            setExpiryAlert(a);
+          });
+        }
       }
     } finally {
       setBusy(false);
@@ -855,6 +867,7 @@ export default function NewSalePage() {
           </div>
         </div>
       </div>
+      <ExpiryAlertDialog alert={expiryAlert} onClose={() => setExpiryAlert(null)} />
     </div>
   );
 }

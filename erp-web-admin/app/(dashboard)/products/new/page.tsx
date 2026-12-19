@@ -461,6 +461,10 @@ export default function NewProductPage() {
                 <input type="checkbox" checked={trackBatch} onChange={(e) => setTrackBatch(e.target.checked)} />
                 Track batch/lot number and expiry (perishables)
               </label>
+              <p className="text-xs text-muted-foreground">
+                The expiry date goes on each batch of stock: after saving, open the product and use Batches &amp; expiry › Add stock with
+                expiry, or receive the stock on a GRN.
+              </p>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="pluCode">Weighing-scale PLU code (optional — for items sold by weight)</Label>
                 <Input id="pluCode" value={pluCode} onChange={(e) => setPluCode(e.target.value)} placeholder="e.g. 12345" maxLength={5} />

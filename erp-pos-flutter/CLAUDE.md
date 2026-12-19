@@ -199,6 +199,8 @@ device's cart view ever looks wrong.
 
 **Customer enquiries (2026-12-06, erp-core-go §3.93).** Menu → Customer enquiries (`lib/screens/enquiries_screen.dart`, online only, never queued offline): the cashier's open enquiries (everyone's for `enquiries.manage`, with "Only mine"), `EnquiryFormDialog` (starts from the cart's customer; a phone matching exactly one customer links them; one idempotency key per opening; sends `pos_terminal_id`) and `EnquiryDetailDialog` (history, notes, and for a manager Reviewed / Acknowledged / Addressed). Tested in `test/enquiries_test.dart`.
 
+**Expiry popup (2026-12-18, erp-core-go §3.94).** `addProductToCart` (so scan, grid and search alike) asks `AppSession.expiryAlertFor` after a line is added (with the order) or refused with `STOCK_EXPIRED` (`lastAddExpired`), and shows `ExpiryAlertDialog` (`lib/ui/expiry_alert_dialog.dart`) with the batch numbers and dates; it returns once the popup is closed, so the scan field refocuses after it. Online only; any failure means no popup and never changes the add. Non-tracked items are remembered for the session (no further calls), and "expiring soon" shows once per item per cart; an expired refusal always shows. Tested in `test/expiry_alert_test.dart`.
+
 **Not yet built:** on-device verification of offline sync, printing, and
 PIN-login against real Android/iOS hardware or a real network thermal
 printer — this environment has never had either. Everything above is

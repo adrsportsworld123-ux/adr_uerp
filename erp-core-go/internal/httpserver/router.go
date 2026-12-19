@@ -491,6 +491,21 @@ func NewRouter(database *db.DB, issuer *authn.TokenIssuer, devAuthToolsEnabled b
 			protected.Get("/inventory/reconciliation/history", inv.ReconciliationHistory)
 			protected.Get("/inventory/reconciliation/{id}", inv.GetReconciliation)
 			protected.Get("/inventory/expiring-batches", inv.GetExpiringBatches)
+			// §3.94: correct or fill in a batch's expiry date.
+			protected.With(authn.RequirePermission(database, "inventory.adjust")).
+				Patch("/inventory/batches/{id}", inv.UpdateBatchExpiry)
+			// §3.94: the expired / expiring-soon popup after a scan or add
+			// (read-only, beside the sale path), and the rule behind it.
+			protected.Get("/inventory/expiry-alert", inv.GetExpiryAlert)
+			// §3.95: switch on batch / expiry tracking for an item that already
+			// holds stock, putting that stock into opening batches.
+			protected.With(authn.RequirePermission(database, "catalog.manage"), authn.RequirePermission(database, "inventory.adjust")).
+				Post("/inventory/variants/{id}/start-batch-tracking", inv.StartBatchTracking)
+			protected.Get("/inventory/expiry-rules", inv.GetExpiryRules)
+			protected.With(authn.RequirePermission(database, "sales.settings")).
+				Put("/inventory/expiry-rules", inv.UpdateExpiryRules)
+			protected.With(authn.RequirePermission(database, "sales.settings")).
+				Put("/inventory/expiry-rules/categories/{id}", inv.UpdateCategoryExpiryRule)
 
 			protected.With(authn.RequirePermission(database, "notifications.view")).
 				Get("/notifications", notify.ListNotifications)

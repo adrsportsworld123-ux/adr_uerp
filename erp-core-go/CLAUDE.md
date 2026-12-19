@@ -186,6 +186,12 @@ A customer's earlier credit collected at checkout (`previous_due: {collect}`, §
 
 Enquiries (`internal/enquiries`, §3.93) move only forward through `SetStatus` (reopen is its own endpoint) and every change writes a `customer_enquiry_events` row; permission checks are in-handler (`enquiries.create` / `enquiries.manage`). Salary paid goes through `CreateSalaryPayment` (Dr 5300 Salaries & Wages, Cr cash/bank): against a payslip it is capped at net pay less what was paid, and a month that has a payslip is always linked to it. Finalizing a run still posts no salary expense.
 
+## Batch expiry and the expiry alert (2026-12-18)
+
+A batch's expiry changes only through `UpdateBatchExpiry` (`PATCH /inventory/batches/{id}`, audited); a write-off is an ordinary `POST /inventory/adjustments` naming the batch. The expiry popup is `GET /inventory/expiry-alert` (`internal/inventory/expiry_alert.go`, §3.94): read-only, beside the sale path, never called from AddLine. Its status comes from the pure `classifyExpiry`; "expired" must stay the same test `AllocateBatchesFIFO` uses (`expiry_date < current_date + min_shelf_life_days`). The rule (`expiry_alert_settings`, `categories.expiry_alert_days`, migrations/089) is read through `loadExpiryRule`, which falls back to the defaults on a database without 089.
+
+A product's expiry is entered on its batches (§3.95). Stock already on hand when tracking starts goes into opening batches only through `StartBatchTracking` (`internal/inventory/batch_tracking.go`), which moves no stock and posts nothing; never flip `track_batch` on a stocked variant any other way, or that stock stops selling.
+
 ## Repo layout
 
 ```

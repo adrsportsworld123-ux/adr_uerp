@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"regexp"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
@@ -429,11 +430,21 @@ func RestoreLineBatchesForVoid(ctx context.Context, tx pgx.Tx, lineID, orderID, 
 }
 
 // ---------------------------------------------------------------------
-// GET /inventory/expiring-batches?branch_id=&days= — the real "expiry
-// tracking" report: every non-exhausted batch expiring within `days`
-// (default 7), soonest first. Already-expired batches (expiry_date in
-// the past) are included too — they're exactly what "stricter expiry
+// GET /inventory/expiring-batches?branch_id=&days=&status= — the real
+// "expiry tracking" report: every non-exhausted batch expiring within
+// `days` (default 7), soonest first. Already-expired batches (expiry_date
+// in the past) are included too — they're exactly what "stricter expiry
 // compliance" needs surfaced, not hidden once the deadline passes.
+//
+// status (§3.94) narrows it; omitted, the report is exactly as before:
+//   expiring  (default) expired + expiring within `days`
+//   expired   only batches already past expiry_date (days ignored)
+//   no_expiry batches with no expiry_date, so one can be filled in
+//   all       every batch with stock left (days ignored)
+// variant_id (optional) narrows it to one variant — the product page's
+// "Batches & expiry".
+// "Expired" is expiry_date < current_date, the same test the sale-time
+// allocation (AllocateBatchesFIFO) uses, so the report and the till agree.
 // ---------------------------------------------------------------------
 
 type ExpiringBatch struct {
@@ -446,7 +457,17 @@ type ExpiringBatch struct {
 	ExpiryDate        *string `json:"expiry_date"`
 	QuantityRemaining string  `json:"quantity_remaining"`
 	DaysUntilExpiry   *int    `json:"days_until_expiry"` // negative = already expired
+	// Added with §3.94 (additive): for showing and writing off a batch.
+	BranchName string `json:"branch_name"`
+	CostPrice  string `json:"cost_price"`
+	TrackBatch bool   `json:"track_batch"`
 }
+
+// uuidRE checks an id query parameter before it reaches a ::uuid cast.
+var uuidRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+// expiryReportStatuses are GetExpiringBatches' accepted status values.
+var expiryReportStatuses = map[string]bool{"expiring": true, "expired": true, "no_expiry": true, "all": true}
 
 func (h *Handler) GetExpiringBatches(w http.ResponseWriter, r *http.Request) {
 	claims, ok := authn.FromContext(r.Context())
@@ -459,25 +480,47 @@ func (h *Handler) GetExpiringBatches(w http.ResponseWriter, r *http.Request) {
 	if v, err := strconv.Atoi(r.URL.Query().Get("days")); err == nil && v > 0 {
 		days = v
 	}
+	status := r.URL.Query().Get("status")
+	if status == "" {
+		status = "expiring"
+	}
+	variantID := r.URL.Query().Get("variant_id")
+	if variantID != "" && !uuidRE.MatchString(variantID) {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_REQUEST", "variant_id must be an id")
+		return
+	}
+	if !expiryReportStatuses[status] {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_REQUEST", "status must be one of expiring, expired, no_expiry, all")
+		return
+	}
 
 	batches := []ExpiringBatch{}
 	err := h.DB.WithTenant(r.Context(), claims.TenantID, func(ctx context.Context, tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
 			WITH params AS (
-				SELECT $1::int AS window_days, NULLIF($2,'')::uuid AS branch_filter
+				SELECT $1::int AS window_days, NULLIF($2,'')::uuid AS branch_filter, $3::text AS status,
+				       NULLIF($4,'')::uuid AS variant_filter
 			)
 			SELECT sb.id, sb.branch_id, sb.variant_id, pv.sku, p.name, sb.batch_no,
 			       sb.expiry_date::text, sb.quantity_remaining::text,
-			       (sb.expiry_date - current_date)
+			       (sb.expiry_date - current_date),
+			       COALESCE(b.name, ''), sb.cost_price::text, pv.track_batch
 			FROM stock_batches sb
 			JOIN product_variants pv ON pv.id = sb.variant_id
 			JOIN products p ON p.id = pv.product_id
+			LEFT JOIN branches b ON b.id = sb.branch_id
 			CROSS JOIN params
 			WHERE sb.quantity_remaining > 0
 			  AND (params.branch_filter IS NULL OR sb.branch_id = params.branch_filter)
-			  AND sb.expiry_date IS NOT NULL
-			  AND sb.expiry_date <= current_date + make_interval(days => params.window_days)
-			ORDER BY sb.expiry_date ASC`, days, branchID)
+			  AND (params.variant_filter IS NULL OR sb.variant_id = params.variant_filter)
+			  AND CASE params.status
+			        WHEN 'expired'   THEN sb.expiry_date < current_date
+			        WHEN 'no_expiry' THEN sb.expiry_date IS NULL
+			        WHEN 'all'       THEN true
+			        ELSE sb.expiry_date IS NOT NULL
+			             AND sb.expiry_date <= current_date + make_interval(days => params.window_days)
+			      END
+			ORDER BY sb.expiry_date ASC NULLS LAST, p.name, sb.batch_no`, days, branchID, status, variantID)
 		if err != nil {
 			return err
 		}
@@ -485,7 +528,8 @@ func (h *Handler) GetExpiringBatches(w http.ResponseWriter, r *http.Request) {
 		for rows.Next() {
 			var b ExpiringBatch
 			if err := rows.Scan(&b.BatchID, &b.BranchID, &b.VariantID, &b.SKU, &b.ProductName, &b.BatchNo,
-				&b.ExpiryDate, &b.QuantityRemaining, &b.DaysUntilExpiry); err != nil {
+				&b.ExpiryDate, &b.QuantityRemaining, &b.DaysUntilExpiry,
+				&b.BranchName, &b.CostPrice, &b.TrackBatch); err != nil {
 				return err
 			}
 			batches = append(batches, b)
@@ -496,5 +540,5 @@ func (h *Handler) GetExpiringBatches(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusInternalServerError, "INTERNAL_ERROR", "could not list expiring batches")
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string]any{"window_days": days, "batches": batches})
+	httpx.JSON(w, http.StatusOK, map[string]any{"window_days": days, "status": status, "batches": batches})
 }
