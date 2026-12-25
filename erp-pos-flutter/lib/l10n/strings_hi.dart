@@ -731,4 +731,6 @@ const Map<String, String> stringsHi = {
   'Too close to its expiry date to sell': 'एक्सपायरी तारीख के बहुत क़रीब, बेचा नहीं जा सकता',
   'Can\'t be sold': 'बेचा नहीं जा सकता',
   'OK': 'ठीक है',
+  'Open a shift to start billing': 'बिलिंग शुरू करने के लिए शिफ़्ट खोलें',
+  'This store requires an open shift on the till before any sale. Count the cash in the drawer and open a shift.': 'इस स्टोर में किसी भी बिक्री से पहले टिल पर शिफ़्ट खुली होनी चाहिए। दराज़ की नकदी गिनें और शिफ़्ट खोलें।',
 };

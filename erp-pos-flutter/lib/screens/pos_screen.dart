@@ -67,12 +67,12 @@ class _PosScreenState extends State<PosScreen> {
       final session = context.read<AppSession>();
       session.refreshPendingSyncCount();
       // Phase 13: when the merchant requires shifts and this till has
-      // none open, start on the shift screen instead of a till that
-      // can't take payment.
+      // none open, start on the shift screen; billing stays closed (the
+      // shift gate below) until one is opened.
       await session.refreshShift();
       session.refreshPermissions();
       session.refreshAttendance();
-      if (mounted && session.shiftsRequired && session.currentShift == null && !session.offlineMode) {
+      if (mounted && session.sellingBlockedByShift) {
         await _openShift();
       }
     });
@@ -142,6 +142,7 @@ class _PosScreenState extends State<PosScreen> {
   Future<void> _onScanSubmitted(String code) async {
     final trimmed = code.trim();
     if (trimmed.isEmpty || _busy) return;
+    if (_needsShift()) return;
     final session = context.read<AppSession>();
     await _withBusy(() async {
       var product = await session.scanBarcode(trimmed);
@@ -165,6 +166,7 @@ class _PosScreenState extends State<PosScreen> {
   }
 
   Future<void> _addFromGrid(GridProduct item) async {
+    if (_needsShift()) return;
     final session = context.read<AppSession>();
     final ok = await _withBusy(() => addProductToCart(context, session, item.lookup, 1));
     if (ok == true) {
@@ -307,10 +309,20 @@ class _PosScreenState extends State<PosScreen> {
     _refocusScan();
   }
 
+  /// When the merchant requires shifts and none is open, billing waits for
+  /// one: says so and opens the shift screen. Returns whether it did.
+  bool _needsShift() {
+    if (!context.read<AppSession>().sellingBlockedByShift) return false;
+    _snack(tr('Open a shift to start billing'));
+    unawaited(_openShift());
+    return true;
+  }
+
   Future<void> _pay() async {
     final session = context.read<AppSession>();
     final order = session.currentOrder;
     if (order == null || order.status != 'cart' || order.lines.isEmpty || _busy) return;
+    if (_needsShift()) return;
 
     final wide = MediaQuery.sizeOf(context).width >= 640;
     final result = wide
@@ -374,9 +386,19 @@ class _PosScreenState extends State<PosScreen> {
 
   /// Phase 13: history works offline too (it then shows this device's
   /// queued sales only); returns inside it need the server.
+  bool _shiftScreenOpen = false;
+
   Future<void> _openShift() async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _scoped(const ShiftScreen())));
-    _refocusScan();
+    if (_shiftScreenOpen) return; // already on it
+    _shiftScreenOpen = true;
+    try {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _scoped(const ShiftScreen())));
+    } finally {
+      _shiftScreenOpen = false;
+    }
+    // After the frame: a shift just opened swaps the gate for the billing
+    // layout, whose scan field takes the focus.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refocusScan());
   }
 
   Future<void> _openAttendance() async {
@@ -527,10 +549,15 @@ class _PosScreenState extends State<PosScreen> {
           onPay: _pay,
         );
 
+    // No shift while the merchant requires one: the billing layout (and its
+    // keys) gives way to the gate until a shift is opened. The status bar
+    // and its menu stay, so the cashier can still sign out or see reports.
+    final gated = session.sellingBlockedByShift;
+
     return Focus(
       onKeyEvent: _keyFilter,
       child: CallbackShortcuts(
-        bindings: _shortcuts,
+        bindings: gated ? const <ShortcutActivator, VoidCallback>{} : _shortcuts,
         child: Scaffold(
           appBar: _StatusBar(busy: _busy, onSync: _sync, onShift: _openShift, onAttendance: _openAttendance, onMenu: _onMenu),
           body: Column(
@@ -547,7 +574,7 @@ class _PosScreenState extends State<PosScreen> {
                   ),
                 ),
               Expanded(
-                child: LayoutBuilder(builder: (context, constraints) {
+                child: gated ? _ShiftGate(onOpen: _openShift) : LayoutBuilder(builder: (context, constraints) {
                   final w = constraints.maxWidth;
                   if (w >= 1000) {
                     // The cart's side is physical (Localization, migrations/064:
@@ -577,6 +604,49 @@ class _PosScreenState extends State<PosScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown in place of billing while the merchant requires a shift and this
+/// till has none open (Sales Policy, `shifts_required`): nothing can be
+/// scanned or paid until the cashier opens one.
+class _ShiftGate extends StatelessWidget {
+  final VoidCallback onOpen;
+
+  const _ShiftGate({required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      key: const Key('shift-gate'),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.lock_outline, size: 48, color: theme.pos.warn),
+            const SizedBox(height: 12),
+            Text(tr('Open a shift to start billing'), style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text(
+              tr('This store requires an open shift on the till before any sale. Count the cash in the drawer and open a shift.'),
+              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              key: const Key('shift-gate-open'),
+              autofocus: true,
+              style: FilledButton.styleFrom(minimumSize: const Size(220, 52)),
+              onPressed: onOpen,
+              icon: const Icon(Icons.lock_open),
+              label: Text(tr('Open shift')),
+            ),
+          ]),
         ),
       ),
     );

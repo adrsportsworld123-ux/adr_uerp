@@ -616,6 +616,9 @@ class AppSession extends ChangeNotifier {
         'PREVIOUS_DUE_NOT_COVERED' => tr('Cash, card or UPI must cover the previous outstanding collected — credit can’t pay it'),
         _ => e.message,
       };
+      // The shift was closed elsewhere (another device, the web): reload
+      // it, so the till shows the shift is needed.
+      if (e.code == 'SHIFT_NOT_OPEN') unawaited(refreshShift());
       notifyListeners();
       return false;
     } catch (e) {
@@ -1169,6 +1172,12 @@ class AppSession extends ChangeNotifier {
 
   /// Whether the merchant requires an open shift to take payment.
   bool shiftsRequired = false;
+
+  /// Billing is closed until a shift is opened: the merchant requires
+  /// shifts (Sales Policy) and this till has none open. Shifts open online
+  /// only, so an offline till is never blocked (its sales sync later, as
+  /// before).
+  bool get sellingBlockedByShift => shiftsRequired && currentShift == null && !offlineMode;
 
   /// Round-off waiver (Sales Policy): the most a sale may be settled below
   /// its total (0 = off), and whether the payment sheet starts with the

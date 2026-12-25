@@ -176,7 +176,7 @@ A credit sale's payment, from anywhere, goes through `customers.ApplyReceivableP
 ## Walk-in customer, invoice reader (2026-11-17)
 
 - **Customer (§3.90):** a sale's customer changes only on a cart/held sale through `AttachCustomer` / `DetachCustomer`; both call `dropCustomerDiscounts` so loyalty points and customer-counted coupons never stay on a sale that isn't that customer's.
-- **Invoice reader (§3.91):** `invoice_reader.go` is pure (PDF text rows -> `rawRow` -> `buildLines`), tested on real invoices in `testdata/`; the AI path (`invoice_ai.go`) must only produce `rawRow`s, so the supplier's template applies the same way to both. Its key comes from `ANTHROPIC_API_KEY` (compose reads a gitignored `.env`); never hardcode or log it.
+- **Invoice reader (§3.91):** `invoice_reader.go` is pure (PDF text rows -> `rawRow` -> `buildLines`), tested on real invoices in `testdata/`; the AI path (`invoice_ai.go`) must only produce `rawRow`s, so the supplier's template applies the same way to both. Its key comes from `ANTHROPIC_API_KEY` (compose reads a gitignored `.env`); never hardcode or log it. The reader is chosen by `INVOICE_READER_PROVIDER` (empty = Anthropic when keyed, else off; `ollama` = a local vision model, `llm.OllamaDocumentReader`, images only, a page per call merged by `mergeAIPages`, §3.96).
 
 ## Previous outstanding with the sale (2026-11-18)
 

@@ -2,7 +2,9 @@
 // (erp-core-go internal/purchase/invoice_read.go, §3.90): a typed PDF goes
 // as its pages' text with positions (pdf.js, here in the browser — the
 // server reads the table from them); photos and scanned PDFs go as files
-// for the AI reader, photos scaled down first.
+// for the AI reader, photos scaled down first. A server whose AI reader
+// is a local Ollama vision model reads images only (AI_READER_NEEDS_IMAGES):
+// a scanned PDF's pages are then rendered here and sent as JPEGs.
 
 export type DocItem = { s: string; x: number; y: number; w: number };
 export type DocPage = { width: number; height: number; items: DocItem[] };
@@ -11,6 +13,8 @@ export type ReadFile = { name: string; media_type: string; data: string };
 // Fewer runs of text than this and the PDF is a scan (a photo inside a PDF).
 const SCAN_BELOW = 15;
 const PHOTO_MAX_SIDE = 2200;
+/** The most pages the read takes at a time (the server's limit). */
+export const MAX_READ_PAGES = 6;
 
 const round = (v: number) => Math.round(v * 100) / 100;
 
@@ -70,6 +74,65 @@ export async function asPhoto(file: File): Promise<ReadFile> {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
   if (!blob) throw new Error("This browser can't prepare the photo");
   return { name: file.name.replace(/\.[^.]+$/, "") + ".jpg", media_type: "image/jpeg", data: base64(await blob.arrayBuffer()) };
+}
+
+async function loadPdf(file: File) {
+  const [pdfjs, worker] = await Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs")]);
+  (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = worker;
+  return pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+}
+
+async function canvasJpeg(canvas: HTMLCanvasElement, name: string): Promise<ReadFile> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  if (!blob) throw new Error("This browser can't prepare the page image");
+  return { name, media_type: "image/jpeg", data: base64(await blob.arrayBuffer()) };
+}
+
+/** Whether a rendered page is blank: almost every sampled pixel near white. */
+function blankPage(ctx: CanvasRenderingContext2D, w: number, h: number): boolean {
+  const { data } = ctx.getImageData(0, 0, w, h);
+  const step = 4 * 7; // every 7th pixel is plenty
+  let dark = 0, seen = 0;
+  for (let i = 0; i < data.length; i += step) {
+    seen++;
+    if (data[i] + data[i + 1] + data[i + 2] < 3 * 200) dark++;
+  }
+  return dark / seen < 0.002;
+}
+
+/**
+ * A scanned PDF's pages as JPEG images (at most 2,200 px on the long side),
+ * for an AI reader that reads images only. Up to MAX_READ_PAGES pages.
+ * Blank pages (a scanner's empty back sides) are left out: a small local
+ * model may "read" something on an empty page.
+ */
+export async function pdfPageImages(file: File): Promise<ReadFile[]> {
+  const doc = await loadPdf(file);
+  try {
+    if (doc.numPages > MAX_READ_PAGES) throw new Error(`This PDF has ${doc.numPages} pages — the AI reader takes up to ${MAX_READ_PAGES} at a time`);
+    const base = file.name.replace(/\.[^.]+$/, "");
+    const out: ReadFile[] = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const unit = page.getViewport({ scale: 1 });
+      const scale = Math.min(4, PHOTO_MAX_SIDE / Math.max(unit.width, unit.height));
+      const view = page.getViewport({ scale });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(view.width);
+      canvas.height = Math.round(view.height);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("This browser can't prepare the page image");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: view }).promise;
+      if (!blankPage(ctx, canvas.width, canvas.height)) out.push(await canvasJpeg(canvas, `${base}-page-${n}.jpg`));
+      page.cleanup();
+    }
+    if (!out.length) throw new Error("Every page of this PDF is blank");
+    return out;
+  } finally {
+    void doc.destroy();
+  }
 }
 
 export const isPhoto = (f: File) => /^image\/(jpeg|png|webp|heic|heif)$/.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name);

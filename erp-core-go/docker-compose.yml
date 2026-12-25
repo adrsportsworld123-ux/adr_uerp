@@ -91,6 +91,15 @@ services:
       - "11434:11434"
     volumes:
       - ollama-data:/root/.ollama
+    # With an NVIDIA GPU (and the NVIDIA container toolkit), uncomment to
+    # let the invoice reader's vision model use it — many times faster:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
 
   api:
     build: .
@@ -135,6 +144,19 @@ services:
       # off, and typed PDFs and CSV import as before.
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
       INVOICE_READER_MODEL: "${INVOICE_READER_MODEL:-claude-sonnet-5-5}"
+      # Or read them with a local vision model on the ollama service (OCR on
+      # this machine; no invoice leaves it): INVOICE_READER_PROVIDER=ollama
+      # in .env, then pull the model once:
+      #   docker compose exec ollama ollama pull qwen2.5vl:3b
+      # (qwen2.5vl:7b reads small print better; it wants ~8 GB of GPU
+      # memory, or is slow on a CPU). Empty = Anthropic when a key is set,
+      # else off; "off" turns it off. One page can take minutes on a CPU.
+      INVOICE_READER_PROVIDER: "${INVOICE_READER_PROVIDER:-}"
+      INVOICE_READER_OLLAMA_MODEL: "${INVOICE_READER_OLLAMA_MODEL:-qwen2.5vl:3b}"
+      INVOICE_READER_OLLAMA_TIMEOUT_SECONDS: "${INVOICE_READER_OLLAMA_TIMEOUT_SECONDS:-600}"
+      # Pages are scaled to this long side first: larger reads small print
+      # better but needs more memory (Docker's VM) and time.
+      INVOICE_READER_OLLAMA_MAX_SIDE: "${INVOICE_READER_OLLAMA_MAX_SIDE:-1600}"
     ports:
       - "8080:8080"
 

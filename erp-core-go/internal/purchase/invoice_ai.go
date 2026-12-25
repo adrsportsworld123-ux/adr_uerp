@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 
@@ -81,6 +82,44 @@ type aiInvoice struct {
 	} `json:"lines"`
 }
 
+// aiInvoiceSchema: aiInvoice as a JSON schema, for a reader that can be
+// held to one (a local Ollama model): every field required, so none is
+// dropped. Values are strings or null (aiNumber reads both), which keeps
+// the grammar simple; the prompt says what goes in each.
+var aiInvoiceSchema = json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "invoice_number": {"type": "string"},
+    "invoice_date": {"type": "string"},
+    "supplier_name": {"type": "string"},
+    "supplier_gstin": {"type": "string"},
+    "buyer_gstin": {"type": "string"},
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "item": {"type": "string"},
+          "variant": {"type": "string"},
+          "hsn": {"type": "string"},
+          "quantity": {"type": ["string", "null"]},
+          "unit": {"type": "string"},
+          "mrp": {"type": ["string", "null"]},
+          "rate": {"type": ["string", "null"]},
+          "tax_amount": {"type": ["string", "null"]},
+          "gst_rate": {"type": ["string", "null"]},
+          "line_total": {"type": ["string", "null"]}
+        },
+        "required": ["item", "variant", "hsn", "quantity", "unit", "mrp", "rate", "tax_amount", "gst_rate", "line_total"]
+      }
+    },
+    "total_quantity": {"type": ["string", "null"]},
+    "lines_total": {"type": ["string", "null"]},
+    "invoice_total": {"type": ["string", "null"]}
+  },
+  "required": ["invoice_number", "invoice_date", "supplier_name", "supplier_gstin", "buyer_gstin", "lines", "total_quantity", "lines_total", "invoice_total"]
+}`)
+
 func aiPrompt(tpl invoiceTemplate) string {
 	var b strings.Builder
 	b.WriteString(`Transcribe this invoice (every page / photo given, in order) into this JSON:
@@ -134,17 +173,62 @@ func jsonObject(s string) (string, error) {
 	return s[i : j+1], nil
 }
 
-// parseAIInvoice turns the model's answer into the printed rows.
-func parseAIInvoice(answer string) (rawDoc, error) {
-	doc := rawDoc{Columns: map[string]string{}}
+// decodeAIInvoice: the model's answer as the invoice JSON.
+func decodeAIInvoice(answer string) (aiInvoice, error) {
+	var inv aiInvoice
 	obj, err := jsonObject(answer)
 	if err != nil {
-		return doc, err
+		return inv, err
 	}
-	var inv aiInvoice
 	if err := json.Unmarshal([]byte(obj), &inv); err != nil {
-		return doc, fmt.Errorf("the answer isn't the invoice JSON: %w", err)
+		return inv, fmt.Errorf("the answer isn't the invoice JSON: %w", err)
 	}
+	return inv, nil
+}
+
+// mergeAIPages joins the answers for an invoice read a page at a time
+// (a local model): the header from the first page that prints it, the
+// totals from the last page that prints them (the grand total is at the
+// end), and every page's lines in page order.
+func mergeAIPages(pages []aiInvoice) aiInvoice {
+	var m aiInvoice
+	first := func(dst *string, v string) {
+		if *dst == "" {
+			*dst = strings.TrimSpace(v)
+		}
+	}
+	for _, p := range pages {
+		first(&m.InvoiceNumber, p.InvoiceNumber)
+		first(&m.InvoiceDate, p.InvoiceDate)
+		first(&m.SupplierName, p.SupplierName)
+		first(&m.SupplierGSTIN, p.SupplierGSTIN)
+		first(&m.BuyerGSTIN, p.BuyerGSTIN)
+		if p.Total != "" {
+			m.Total = p.Total
+		}
+		if p.TotalQuantity != "" {
+			m.TotalQuantity = p.TotalQuantity
+		}
+		if p.LinesTotal != "" {
+			m.LinesTotal = p.LinesTotal
+		}
+		m.Lines = append(m.Lines, p.Lines...)
+	}
+	return m
+}
+
+// parseAIInvoice turns the model's answer into the printed rows.
+func parseAIInvoice(answer string) (rawDoc, error) {
+	inv, err := decodeAIInvoice(answer)
+	if err != nil {
+		return rawDoc{Columns: map[string]string{}}, err
+	}
+	return aiRawDoc(inv)
+}
+
+// aiRawDoc: the invoice JSON as the printed rows the template reads.
+func aiRawDoc(inv aiInvoice) (rawDoc, error) {
+	doc := rawDoc{Columns: map[string]string{}}
 	if len(inv.Lines) == 0 {
 		return doc, errNoTable
 	}
@@ -183,14 +267,87 @@ func parseAIInvoice(answer string) (rawDoc, error) {
 }
 
 // readWithAI sends the files to the configured model and reads its answer.
+// A reader that wants fewer pages per call (a local Ollama model) gets
+// them in turn, and the answers are merged.
 func (h *Handler) readWithAI(ctx context.Context, files []attachment, tpl invoiceTemplate) (rawDoc, error) {
 	var att []llm.Attachment
 	for _, f := range files {
 		att = append(att, llm.Attachment{MediaType: f.mediaType, Data: f.data})
 	}
-	answer, err := h.Reader.ReadDocument(ctx, aiSystemPrompt, aiPrompt(tpl), att)
-	if err != nil {
-		return rawDoc{}, err
+	// A page reader (a local model) always goes page by page, even for one
+	// page: that path carries the page prompt and the schema.
+	pr, paged := h.Reader.(llm.PageReader)
+	if !paged || pr.PagesPerRequest() <= 0 {
+		answer, err := h.Reader.ReadDocument(ctx, aiSystemPrompt, aiPrompt(tpl), att)
+		if err != nil {
+			return rawDoc{}, err
+		}
+		return parseAIInvoice(answer)
 	}
-	return parseAIInvoice(answer)
+	per := pr.PagesPerRequest()
+	var pages []aiInvoice
+	for i := 0; i < len(att); i += per {
+		part := att[i:min(i+per, len(att))]
+		prompt := pagePrompt(tpl, i/per+1, (len(att)+per-1)/per)
+		var answer string
+		var err error
+		if sr, ok := h.Reader.(llm.SchemaReader); ok {
+			answer, err = sr.ReadDocumentWithSchema(ctx, aiSystemPrompt, prompt, part, aiInvoiceSchema)
+		} else {
+			answer, err = h.Reader.ReadDocument(ctx, aiSystemPrompt, prompt, part)
+		}
+		if err != nil {
+			return rawDoc{}, fmt.Errorf("page %d: %w", i/per+1, err)
+		}
+		inv, err := decodeAIInvoice(answer)
+		if err != nil {
+			return rawDoc{}, fmt.Errorf("page %d: %w", i/per+1, err)
+		}
+		if invented(inv) {
+			log.Printf("purchase: AI invoice read: page %d's lines carry no amounts — page ignored", i/per+1)
+			continue
+		}
+		pages = append(pages, inv)
+	}
+	return aiRawDoc(mergeAIPages(pages))
+}
+
+// invented: a page's answer whose lines carry neither a rate nor an
+// amount. A small local model asked about a blank or nearly blank page
+// can make up a line (and a total) rather than answer "nothing"; a real
+// item line always prints at least one of the two. Such a page is left
+// out entirely, its header and totals too.
+func invented(inv aiInvoice) bool {
+	if len(inv.Lines) == 0 {
+		return false
+	}
+	for _, l := range inv.Lines {
+		if _, ok := firstNumber(string(l.Rate)); ok {
+			return false
+		}
+		if _, ok := firstNumber(string(l.LineTotal)); ok {
+			return false
+		}
+	}
+	return true
+}
+
+// pagePrompt: the prompt for one page of an invoice read a page at a time
+// (a local model). Small models tend to drop the last field of each line,
+// so the line total is asked for by name.
+func pagePrompt(tpl invoiceTemplate, page, pages int) string {
+	return aiPrompt(tpl) + fmt.Sprintf("\nThis is page %d of %d of one invoice: transcribe this page only. "+
+		"Leave a header or total field empty (or null) when this page doesn't print it, and \"lines\" empty when this page has no item table. "+
+		"Every entry in \"lines\" must include \"line_total\": the amount printed in that line's last column (Total / Amount / Net Amount), never left out.",
+		page, pages)
+}
+
+// aiReads: whether the configured reader reads this file as it is (a
+// local model reads images only; the web admin then sends a scanned PDF's
+// pages as images).
+func (h *Handler) aiReads(mediaType string) bool {
+	if c, ok := h.Reader.(llm.MediaTypeChecker); ok {
+		return c.Reads(mediaType)
+	}
+	return true
 }

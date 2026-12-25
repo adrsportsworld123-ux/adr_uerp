@@ -3,7 +3,9 @@
 // Read the supplier's own invoice — a PDF or photos — into the import
 // (erp-core-go internal/purchase/invoice_read.go, §3.90). A typed PDF is
 // read from its text with the supplier's reading rules (their "template");
-// photos and scanned PDFs by the AI reader when the server has one. The
+// photos and scanned PDFs by the AI reader when the server has one (a
+// cloud model, or a local Ollama vision model that reads images only — a
+// scanned PDF's pages are then sent as images, see AI_READER_NEEDS_IMAGES). The
 // lines come back into an editable table, and the table is the import's
 // CSV: the page's Preview and Import stay exactly as they were.
 //
@@ -16,7 +18,7 @@ import { useEffect, useRef, useState } from "react";
 import { FileSearch, Loader2, RotateCcw, Save, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api-client";
-import { asFile, asPhoto, DocPage, isPdf, isPhoto, pdfPages, ReadFile } from "@/lib/invoice-reader";
+import { asFile, asPhoto, DocPage, isPdf, isPhoto, pdfPageImages, pdfPages, ReadFile } from "@/lib/invoice-reader";
 import { rupees } from "@/lib/format";
 import { saveBlob } from "@/components/data/document-actions";
 import { Button } from "@/components/ui/button";
@@ -233,7 +235,9 @@ export function linesToCsv(lines: ReadLine[]): string {
   return [CSV_COLUMNS.join(","), ...rows].join("\n") + "\n";
 }
 
-type Source = { pages?: DocPage[]; files?: ReadFile[]; pdf?: File; label: string };
+// pdf: a typed PDF (its text was read); scan: the PDF sent as a file, kept
+// to send again as page images if the server's AI reader reads images only.
+type Source = { pages?: DocPage[]; files?: ReadFile[]; pdf?: File; scan?: File; label: string };
 
 const EDITABLE: { key: keyof ReadLine; label: string; width: string; numeric?: boolean }[] = [
   { key: "quantity", label: "Qty", width: "w-16", numeric: true },
@@ -258,6 +262,8 @@ export function InvoiceReader({
   onLines: (csv: string, label: string) => void;
 }) {
   const [busy, setBusy] = useState<"read" | "save" | null>(null);
+  // The read in progress is the AI reader's (photos, a scan): slower.
+  const [aiReading, setAiReading] = useState(false);
   const [result, setResult] = useState<ReadResult | null>(null);
   const [lines, setLines] = useState<ReadLine[]>([]);
   const [template, setTemplate] = useState<Template | null>(null);
@@ -297,6 +303,7 @@ export function InvoiceReader({
   async function read(withRules: boolean, src = source.current) {
     if (!src) return;
     setBusy("read");
+    setAiReading(!src.pages);
     setFailure(null);
     try {
       const body: Record<string, unknown> = { supplier_id: supplierId || undefined };
@@ -320,6 +327,22 @@ export function InvoiceReader({
       toast.success(`${r.lines.length} line(s) read from ${src.label}${r.source === "ai" ? " by the AI reader" : ""}`);
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
+      if (err?.code === "AI_READER_NEEDS_IMAGES" && src.scan) {
+        // The local AI reader reads images: send the PDF's pages as images.
+        try {
+          const next: Source = { files: await pdfPageImages(src.scan), label: src.label };
+          source.current = next;
+          setBusy(null);
+          await read(withRules, next);
+          return;
+        } catch (e2) {
+          setFailure({ message: e2 instanceof Error ? e2.message : "Could not prepare the PDF's pages", ai: false });
+          setResult(null);
+          emit([]);
+          setBusy(null);
+          return;
+        }
+      }
       const details = (err?.details ?? {}) as { ai_available?: boolean; template?: Template };
       if (details.template && !withRules) {
         setTemplate(details.template);
@@ -345,7 +368,7 @@ export function InvoiceReader({
         if (pages) src = { pages, pdf: f, label: f.name };
         else {
           if (f.size > 8 * 1024 * 1024) throw new Error("This scanned PDF is larger than 8 MB — photograph the pages instead");
-          src = { files: [await asFile(f)], label: f.name };
+          src = { files: [await asFile(f)], scan: f, label: f.name };
         }
       } else if (files.every(isPhoto)) {
         if (files.length > 6) throw new Error("Up to 6 photos (pages) at a time");
@@ -366,7 +389,7 @@ export function InvoiceReader({
   async function readWithAI() {
     const pdf = source.current?.pdf;
     if (!pdf) return;
-    const src: Source = { files: [await asFile(pdf)], label: pdf.name };
+    const src: Source = { files: [await asFile(pdf)], scan: pdf, label: pdf.name };
     source.current = src;
     await read(dirty, src);
   }
@@ -439,7 +462,7 @@ export function InvoiceReader({
           </div>
           {busy === "read" && (
             <span className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" aria-hidden /> Reading…
+              <Loader2 className="size-4 animate-spin" aria-hidden /> Reading…{aiReading ? " (the AI reader can take a few minutes a page)" : ""}
             </span>
           )}
           <Button variant="outline" onClick={() => setShowRules((v) => !v)} disabled={!rules}>

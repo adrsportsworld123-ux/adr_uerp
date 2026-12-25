@@ -731,4 +731,6 @@ const Map<String, String> stringsAr = {
   'Too close to its expiry date to sell': 'قريب جدًا من تاريخ انتهاء الصلاحية للبيع',
   'Can\'t be sold': 'لا يمكن بيعه',
   'OK': 'موافق',
+  'Open a shift to start billing': 'افتح وردية لبدء الفوترة',
+  'This store requires an open shift on the till before any sale. Count the cash in the drawer and open a shift.': 'يتطلب هذا المتجر وردية مفتوحة على الصندوق قبل أي بيع. عُدّ النقد في الدرج وافتح وردية.',
 };

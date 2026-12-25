@@ -2,12 +2,13 @@
 // erp-core-go's shapes (internal/sales/shifts.go): open with a float, a
 // paid-out that needs a manager, a matching close straight through, a
 // short count that needs a reason and approval, the till opening on
-// the shift screen when the merchant requires shifts, and the status bar's
-// check-in chip.
+// the shift screen when the merchant requires shifts (and billing closed
+// until a shift is opened), and the status bar's check-in chip.
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -322,6 +323,63 @@ void main() {
     await _settle(tester);
     expect(find.byType(ShiftScreen), findsOneWidget);
     expect(find.text('Open a shift before taking payment.'), findsOneWidget);
+    session.dispose();
+  });
+
+  testWidgets('shifts required and none open: billing stays closed until a shift is opened', (tester) async {
+    final backend = _Backend()..required = true;
+    final session = _session(backend);
+    await _pump(tester, session, const PosScreen());
+    await _settle(tester);
+    // Straight to the shift screen; going back without opening one leaves
+    // the gate, not the till.
+    expect(find.byType(ShiftScreen), findsOneWidget);
+    await tester.pageBack();
+    await _settle(tester);
+    expect(find.byKey(const Key('shift-gate')), findsOneWidget);
+    expect(find.byKey(const Key('scan-field')), findsNothing);
+    expect(find.byKey(const Key('pay-button')), findsNothing);
+    expect(session.sellingBlockedByShift, isTrue);
+
+    // F12 (pay) does nothing while gated.
+    await tester.sendKeyEvent(LogicalKeyboardKey.f12);
+    await _settle(tester);
+    expect(find.byType(Dialog), findsNothing);
+
+    // The gate's button opens the shift screen; opening a shift there
+    // brings billing back.
+    await tester.tap(find.byKey(const Key('shift-gate-open')));
+    await _settle(tester);
+    expect(find.byType(ShiftScreen), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('opening-float')), '1000');
+    await tester.tap(find.byKey(const Key('open-shift')));
+    await _settle(tester);
+    await tester.pageBack();
+    await _settle(tester);
+    expect(find.byKey(const Key('shift-gate')), findsNothing);
+    expect(find.byKey(const Key('scan-field')), findsOneWidget);
+    expect(session.sellingBlockedByShift, isFalse);
+    session.dispose();
+  });
+
+  testWidgets('shifts not required: the till opens for billing as before, with no gate', (tester) async {
+    final backend = _Backend();
+    final session = _session(backend);
+    await _pump(tester, session, const PosScreen());
+    await _settle(tester);
+    expect(find.byType(ShiftScreen), findsNothing);
+    expect(find.byKey(const Key('shift-gate')), findsNothing);
+    expect(find.byKey(const Key('scan-field')), findsOneWidget);
+    session.dispose();
+  });
+
+  testWidgets('offline, a till that requires shifts still sells (shifts open online only)', (tester) async {
+    final backend = _Backend()..required = true;
+    final session = _session(backend);
+    await tester.runAsync(session.refreshShift);
+    expect(session.sellingBlockedByShift, isTrue);
+    session.offlineMode = true;
+    expect(session.sellingBlockedByShift, isFalse);
     session.dispose();
   });
 

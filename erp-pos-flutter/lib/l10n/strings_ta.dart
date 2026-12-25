@@ -731,4 +731,6 @@ const Map<String, String> stringsTa = {
   'Too close to its expiry date to sell': 'காலாவதி தேதிக்கு மிக அருகில், விற்க முடியாது',
   'Can\'t be sold': 'விற்க முடியாது',
   'OK': 'சரி',
+  'Open a shift to start billing': 'பில் போட ஒரு ஷிஃப்ட்டைத் திறக்கவும்',
+  'This store requires an open shift on the till before any sale. Count the cash in the drawer and open a shift.': 'இந்தக் கடையில் எந்த விற்பனைக்கும் முன் டில்லில் ஒரு ஷிஃப்ட் திறந்திருக்க வேண்டும். டிராயரில் உள்ள பணத்தை எண்ணி ஒரு ஷிஃப்ட்டைத் திறக்கவும்.',
 };

@@ -74,6 +74,18 @@ type Config struct {
 	// ANTHROPIC_API_KEY is set, independent of LLMProvider; no key = the
 	// reader is off and typed PDFs / CSV still import.
 	InvoiceReaderModel string
+	// InvoiceReaderProvider: who reads photos and scanned invoices —
+	// "" / "auto" (Anthropic when ANTHROPIC_API_KEY is set, else off: the
+	// behaviour before Ollama was offered), "anthropic", "ollama" (a local
+	// vision model on OLLAMA_BASE_URL; no invoice leaves the machine) or
+	// "off". InvoiceReaderOllamaModel is that vision model, and
+	// InvoiceReaderOllamaTimeoutSeconds how long one page may take.
+	InvoiceReaderProvider             string
+	InvoiceReaderOllamaModel          string
+	InvoiceReaderOllamaTimeoutSeconds int
+	// InvoiceReaderOllamaMaxSide: page images are scaled to this long side
+	// (px) before the local model reads them — less memory, faster.
+	InvoiceReaderOllamaMaxSide int
 
 	// OllamaBaseURL/OllamaModel configure internal/ai/llm.OllamaClient — a
 	// self-hosted model server (see docker-compose.yml's "ollama" service).
@@ -109,12 +121,16 @@ func Load() Config {
 
 		NotificationsPhoneChannel: getenv("NOTIFICATIONS_PHONE_CHANNEL", "sms"),
 
-		LLMProvider:        getenv("LLM_PROVIDER", ""),
-		AnthropicAPIKey:    getenv("ANTHROPIC_API_KEY", ""),
-		AnthropicModel:     getenv("ANTHROPIC_MODEL", "claude-3-5-haiku-latest"),
-		InvoiceReaderModel: getenv("INVOICE_READER_MODEL", "claude-sonnet-5-5"),
-		OllamaBaseURL:      getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
-		OllamaModel:        getenv("OLLAMA_MODEL", "llama3.2:3b"),
+		LLMProvider:                       getenv("LLM_PROVIDER", ""),
+		AnthropicAPIKey:                   getenv("ANTHROPIC_API_KEY", ""),
+		AnthropicModel:                    getenv("ANTHROPIC_MODEL", "claude-3-5-haiku-latest"),
+		InvoiceReaderModel:                getenv("INVOICE_READER_MODEL", "claude-sonnet-5-5"),
+		InvoiceReaderProvider:             getenv("INVOICE_READER_PROVIDER", ""),
+		InvoiceReaderOllamaModel:          getenv("INVOICE_READER_OLLAMA_MODEL", "qwen2.5vl:3b"),
+		InvoiceReaderOllamaTimeoutSeconds: getenvInt("INVOICE_READER_OLLAMA_TIMEOUT_SECONDS", 600),
+		InvoiceReaderOllamaMaxSide:        getenvInt("INVOICE_READER_OLLAMA_MAX_SIDE", 1600),
+		OllamaBaseURL:                     getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
+		OllamaModel:                       getenv("OLLAMA_MODEL", "llama3.2:3b"),
 
 		HoldDurationMinutes: getenvInt("HOLD_DURATION_MINUTES", 120),
 	}

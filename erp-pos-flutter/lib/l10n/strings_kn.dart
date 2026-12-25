@@ -731,4 +731,6 @@ const Map<String, String> stringsKn = {
   'Too close to its expiry date to sell': 'ಅವಧಿ ದಿನಾಂಕಕ್ಕೆ ತುಂಬಾ ಹತ್ತಿರ, ಮಾರಾಟ ಮಾಡಲಾಗದು',
   'Can\'t be sold': 'ಮಾರಾಟ ಮಾಡಲಾಗದು',
   'OK': 'ಸರಿ',
+  'Open a shift to start billing': 'ಬಿಲ್ಲಿಂಗ್ ಪ್ರಾರಂಭಿಸಲು ಶಿಫ್ಟ್ ತೆರೆಯಿರಿ',
+  'This store requires an open shift on the till before any sale. Count the cash in the drawer and open a shift.': 'ಈ ಅಂಗಡಿಯಲ್ಲಿ ಯಾವುದೇ ಮಾರಾಟಕ್ಕೂ ಮೊದಲು ಟಿಲ್‌ನಲ್ಲಿ ಶಿಫ್ಟ್ ತೆರೆದಿರಬೇಕು. ಡ್ರಾಯರ್‌ನ ನಗದು ಎಣಿಸಿ ಶಿಫ್ಟ್ ತೆರೆಯಿರಿ.',
 };

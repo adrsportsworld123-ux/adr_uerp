@@ -731,4 +731,6 @@ const Map<String, String> stringsTe = {
   'Too close to its expiry date to sell': 'గడువు తేదీకి చాలా దగ్గరగా ఉంది, అమ్మలేము',
   'Can\'t be sold': 'అమ్మలేము',
   'OK': 'సరే',
+  'Open a shift to start billing': 'బిల్లింగ్ ప్రారంభించడానికి షిఫ్ట్ తెరవండి',
+  'This store requires an open shift on the till before any sale. Count the cash in the drawer and open a shift.': 'ఈ స్టోర్‌లో ఏ అమ్మకానికైనా ముందు టిల్‌పై షిఫ్ట్ తెరిచి ఉండాలి. డ్రాయర్‌లోని నగదు లెక్కించి షిఫ్ట్ తెరవండి.',
 };

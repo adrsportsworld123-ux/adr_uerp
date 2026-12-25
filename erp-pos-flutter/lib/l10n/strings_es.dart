@@ -731,4 +731,6 @@ const Map<String, String> stringsEs = {
   'Too close to its expiry date to sell': 'Demasiado cerca de su fecha de caducidad para venderse',
   'Can\'t be sold': 'No se puede vender',
   'OK': 'Aceptar',
+  'Open a shift to start billing': 'Abre un turno para empezar a facturar',
+  'This store requires an open shift on the till before any sale. Count the cash in the drawer and open a shift.': 'Esta tienda exige un turno abierto en la caja antes de cualquier venta. Cuenta el efectivo del cajón y abre un turno.',
 };

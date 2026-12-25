@@ -106,12 +106,26 @@ func main() {
 		}
 	}
 
-	// The purchase invoice reader's AI path (photos, scanned PDFs) needs
-	// an Anthropic key; without one it stays off and those reads answer
-	// 503 AI_READER_UNAVAILABLE. Typed PDFs are read without it.
-	invoiceReader := llm.NewDocumentReader(cfg.AnthropicAPIKey, cfg.InvoiceReaderModel)
-	if invoiceReader == nil {
-		log.Printf("purchase: no ANTHROPIC_API_KEY — photos and scanned invoices can't be read (typed PDFs and CSV still import)")
+	// The purchase invoice reader's AI path (photos, scanned PDFs):
+	// INVOICE_READER_PROVIDER picks Anthropic or a local Ollama vision
+	// model; unset = Anthropic when a key is set, else off, and those reads
+	// answer 503 AI_READER_UNAVAILABLE. Typed PDFs are read without it.
+	invoiceReader, readerName, err := llm.NewDocumentReaderFromConfig(llm.DocumentReaderConfig{
+		Provider:           cfg.InvoiceReaderProvider,
+		AnthropicAPIKey:    cfg.AnthropicAPIKey,
+		AnthropicModel:     cfg.InvoiceReaderModel,
+		OllamaBaseURL:      cfg.OllamaBaseURL,
+		OllamaModel:        cfg.InvoiceReaderOllamaModel,
+		OllamaTimeout:      time.Duration(cfg.InvoiceReaderOllamaTimeoutSeconds) * time.Second,
+		OllamaMaxImageSide: cfg.InvoiceReaderOllamaMaxSide,
+	})
+	switch {
+	case err != nil:
+		log.Printf("purchase: invoice reader off: %v (typed PDFs and CSV still import)", err)
+	case invoiceReader == nil:
+		log.Printf("purchase: no invoice reader (INVOICE_READER_PROVIDER / ANTHROPIC_API_KEY) — photos and scanned invoices can't be read (typed PDFs and CSV still import)")
+	default:
+		log.Printf("purchase: invoice reader: %s", readerName)
 	}
 
 	go sales.RunExpirySweeper(ctx, database, time.Minute)

@@ -313,6 +313,16 @@ func (h *Handler) ReadInvoice(w http.ResponseWriter, r *http.Request) {
 				"reading photos and scanned PDFs needs the AI reader, which isn't set up on this server — use a typed PDF or the CSV template")
 			return
 		}
+		for _, f := range files {
+			if !h.aiReads(f.mediaType) {
+				// A local model reads images only: the screen sends the
+				// scanned PDF's pages as images instead.
+				httpx.ErrorWithDetails(w, http.StatusUnprocessableEntity, "AI_READER_NEEDS_IMAGES",
+					"this server's AI reader reads images only — send the scanned PDF's pages as images (JPEG or PNG)",
+					map[string]any{"ai_available": true})
+				return
+			}
+		}
 	}
 	if req.Options != nil {
 		if err := req.Options.normalize(); err != nil {
